@@ -25,6 +25,9 @@ import { validateTeachingPeriods } from '../../scheduling/schemas/teachingPeriod
 import { classroomsSchema } from '../../scheduling/schemas/classroomsSchema';
 
 import styles from './PlanningWizard.module.css';
+import {createDefaultConstraints} from "../../constraints/constants/constraintDefinitions.ts";
+import ConstraintsStep from "../steps/ConstraintsStep.tsx";
+import {validateConstraints} from "../../constraints/schemas/constraintsSchema.ts";
 
 export default function PlanningWizard() {
     const [activeStep, setActiveStep] = useState(0);
@@ -51,6 +54,7 @@ export default function PlanningWizard() {
             lessons: [],
             classrooms: [],
             teachingPeriods: [],
+            constraints: createDefaultConstraints(),
         },
     });
 
@@ -282,6 +286,48 @@ export default function PlanningWizard() {
             return isValid;
         }
 
+        if (currentStep.id === 'constraints') {
+            clearErrors('constraints');
+
+            const result = validateConstraints(getValues());
+
+            if (!result.success) {
+                if ('error' in result) {
+                    for (const issue of result.error.issues) {
+                        const [index, property] = issue.path;
+
+                        if (
+                            typeof index === 'number' &&
+                            typeof property === 'string'
+                        ) {
+                            setError(
+                                `constraints.${index}.${property}` as
+                                    `constraints.${number}.${keyof AcademicWizardValues['constraints'][number]}`,
+                                {
+                                    type: 'validate',
+                                    message: issue.message,
+                                },
+                            );
+                        }
+                    }
+                } else {
+                    for (const issue of result.issues) {
+                        setError(
+                            `constraints.${issue.index}.${issue.field}` as
+                                `constraints.${number}.${keyof AcademicWizardValues['constraints'][number]}`,
+                            {
+                                type: 'validate',
+                                message: issue.message,
+                            },
+                        );
+                    }
+                }
+
+                return false;
+            }
+
+            return true;
+        }
 
         if (currentStep.id !== 'basics') {
             return true;
@@ -357,6 +403,7 @@ export default function PlanningWizard() {
                     />
                 );
             case 'constraints':
+                return <ConstraintsStep />;
             case 'optimization':
             case 'review':
                 return <PendingStep title={currentStep.label} />;

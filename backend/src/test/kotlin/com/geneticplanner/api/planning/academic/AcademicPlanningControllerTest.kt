@@ -177,11 +177,245 @@ class AcademicPlanningControllerTest {
             .andExpect(status().isNotFound)
     }
 
+    @Test
+    fun `should create academic planning with custom constraints`() {
+        val requestJson = academicPlanningJsonWithConstraints(
+            """
+        [
+          {
+            "id": "academic-no-overlap",
+            "name": "No overlapping assignments",
+            "key": "NO_OVERLAP",
+            "weight": 1500.0
+          },
+          {
+            "id": "academic-max-consecutive",
+            "name": "Maximum consecutive lessons",
+            "key": "MAX_CONSECUTIVE",
+            "weight": 10.0,
+            "maxConsecutive": 3
+          }
+        ]
+        """.trimIndent()
+        )
+
+        mockMvc.perform(
+            post("/api/plannings/from-template/academic")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(requestJson)
+        )
+            .andExpect(status().isCreated)
+            .andExpect(
+                jsonPath("$.constraints.length()").value(2)
+            )
+            .andExpect(
+                jsonPath("$.constraints[0].key")
+                    .value("NO_OVERLAP")
+            )
+            .andExpect(
+                jsonPath("$.constraints[0].weight")
+                    .value(1500.0)
+            )
+            .andExpect(
+                jsonPath("$.constraints[1].key")
+                    .value("MAX_CONSECUTIVE")
+            )
+            .andExpect(
+                jsonPath("$.constraints[1].weight")
+                    .value(10.0)
+            )
+            .andExpect(
+                jsonPath("$.constraints[1].maxConsecutive")
+                    .value(3)
+            )
+
+        // Verify that custom constraints were persisted.
+        mockMvc.perform(
+            get("/api/plannings/$PLANNING_ID")
+        )
+            .andExpect(status().isOk)
+            .andExpect(
+                jsonPath("$.constraints.length()").value(2)
+            )
+            .andExpect(
+                jsonPath("$.constraints[0].weight")
+                    .value(1500.0)
+            )
+            .andExpect(
+                jsonPath("$.constraints[1].maxConsecutive")
+                    .value(3)
+            )
+    }
+
+    @Test
+    fun `should reject duplicate constraint IDs`() {
+        val requestJson = academicPlanningJsonWithConstraints(
+            """
+        [
+          {
+            "id": "duplicate-constraint",
+            "name": "No overlap",
+            "key": "NO_OVERLAP",
+            "weight": 1000.0
+          },
+          {
+            "id": "duplicate-constraint",
+            "name": "Required resources",
+            "key": "REQUIRED_RESOURCE",
+            "weight": 1000.0
+          }
+        ]
+        """.trimIndent()
+        )
+
+        mockMvc.perform(
+            post("/api/plannings/from-template/academic")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(requestJson)
+        )
+            .andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.status").value(400))
+    }
+
+    @Test
+    fun `should reject duplicate constraint types`() {
+        val requestJson = academicPlanningJsonWithConstraints(
+            """
+        [
+          {
+            "id": "no-overlap-1",
+            "name": "First overlap constraint",
+            "key": "NO_OVERLAP",
+            "weight": 1000.0
+          },
+          {
+            "id": "no-overlap-2",
+            "name": "Second overlap constraint",
+            "key": "NO_OVERLAP",
+            "weight": 1500.0
+          }
+        ]
+        """.trimIndent()
+        )
+
+        mockMvc.perform(
+            post("/api/plannings/from-template/academic")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(requestJson)
+        )
+            .andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.status").value(400))
+    }
+
+    @Test
+    fun `should reject constraint with unknown resource`() {
+        val requestJson = academicPlanningJsonWithConstraints(
+            """
+        [
+          {
+            "id": "academic-availability",
+            "name": "Resource availability",
+            "key": "AVAILABILITY",
+            "weight": 1000.0,
+            "availableTimeSlotIdsByResourceId": {
+              "unknown-teacher": ["period-1"]
+            }
+          }
+        ]
+        """.trimIndent()
+        )
+
+        mockMvc.perform(
+            post("/api/plannings/from-template/academic")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(requestJson)
+        )
+            .andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.status").value(400))
+    }
+
+    @Test
+    fun `should reject constraint with non-positive weight`() {
+        val requestJson = academicPlanningJsonWithConstraints(
+            """
+        [
+          {
+            "id": "academic-no-overlap",
+            "name": "No overlapping assignments",
+            "key": "NO_OVERLAP",
+            "weight": 0.0
+          }
+        ]
+        """.trimIndent()
+        )
+
+        mockMvc.perform(
+            post("/api/plannings/from-template/academic")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(requestJson)
+        )
+            .andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.status").value(400))
+    }
+
+    @Test
+    fun `should create academic planning with balanced workload constraint`() {
+        val requestJson = academicPlanningJsonWithConstraints(
+            """
+        [
+          {
+            "id": "academic-balanced-workload",
+            "name": "Balanced teacher workload",
+            "key": "BALANCED_WORKLOAD",
+            "weight": 5.0,
+            "resourceIds": ["teacher-1"],
+            "allowedDifference": 1
+          }
+        ]
+        """.trimIndent()
+        )
+
+        mockMvc.perform(
+            post("/api/plannings/from-template/academic")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(requestJson)
+        )
+            .andExpect(status().isCreated)
+            .andExpect(
+                jsonPath("$.constraints.length()").value(1)
+            )
+            .andExpect(
+                jsonPath("$.constraints[0].key")
+                    .value("BALANCED_WORKLOAD")
+            )
+            .andExpect(
+                jsonPath("$.constraints[0].weight")
+                    .value(5.0)
+            )
+            .andExpect(
+                jsonPath("$.constraints[0].resourceIds[0]")
+                    .value("teacher-1")
+            )
+            .andExpect(
+                jsonPath("$.constraints[0].allowedDifference")
+                    .value(1)
+            )
+    }
+
     private fun deleteTestPlanning() {
         if (planningPersistencePort.existsById(PLANNING_ID)) {
             planningPersistencePort.deleteById(PLANNING_ID)
         }
     }
+
+    private fun academicPlanningJsonWithConstraints(
+        constraintsJson: String
+    ): String =
+        validAcademicPlanningJson().replace(
+            "\"optimizationConfiguration\": {",
+            "\"constraints\": $constraintsJson, " +
+                    "\"optimizationConfiguration\": {"
+        )
 
     private fun validAcademicPlanningJson(): String =
         """

@@ -1,7 +1,10 @@
 package com.geneticplanner.api.planning.academic
 
+import com.geneticplanner.api.planning.ConstraintApiMapper
+import com.geneticplanner.api.planning.ConstraintRequest
 import com.geneticplanner.api.planning.PlanningApiMapper
 import com.geneticplanner.application.model.PlanningConfiguration
+import com.geneticplanner.domain.PlanningProblem
 import com.geneticplanner.template.academic.AcademicClassroom
 import com.geneticplanner.template.academic.AcademicLesson
 import com.geneticplanner.template.academic.AcademicSchedulingConfig
@@ -14,7 +17,8 @@ import org.springframework.stereotype.Component
 @Component
 class AcademicPlanningApiMapper(
     private val academicSchedulingTemplate: AcademicSchedulingTemplate,
-    private val planningApiMapper: PlanningApiMapper
+    private val planningApiMapper: PlanningApiMapper,
+    private val constraintApiMapper: ConstraintApiMapper
 ) {
 
     fun toConfiguration(
@@ -87,14 +91,46 @@ class AcademicPlanningApiMapper(
 
         validateAcademicDates(academicConfig)
 
-        return PlanningConfiguration(
-            problem = academicSchedulingTemplate
-                .createPlanningProblem(academicConfig),
+        val defaultProblem = academicSchedulingTemplate
+            .createPlanningProblem(academicConfig)
 
+        val problem = applyConstraints(
+            problem = defaultProblem,
+            constraints = request.constraints
+        )
+
+        return PlanningConfiguration(
+            problem = problem,
             optimizationConfiguration = planningApiMapper
                 .toGeneticConfig(
                     request.optimizationConfiguration
                 )
+        )
+    }
+
+    private fun applyConstraints(
+        problem: PlanningProblem,
+        constraints: List<ConstraintRequest>?
+    ): PlanningProblem {
+
+        if (constraints == null) {
+            return problem
+        }
+
+        validateConstraints(constraints)
+
+        val configuredConstraints = constraints.map { request ->
+            constraintApiMapper.toDomain(
+                request = request,
+                activities = problem.activities,
+                resources = problem.resources,
+                timeSlots = problem.timeSlots,
+                locations = problem.locations
+            )
+        }
+
+        return problem.copy(
+            constraints = configuredConstraints
         )
     }
 
@@ -117,6 +153,21 @@ class AcademicPlanningApiMapper(
                 "Teaching period '${period.id}' must be inside " +
                         "the planning horizon."
             }
+        }
+    }
+
+    private fun validateConstraints(
+        constraints: List<ConstraintRequest>
+    ) {
+        val ids = constraints.map { it.id }
+        val keys = constraints.map { it.key }
+
+        require(ids.size == ids.toSet().size) {
+            "Academic configuration contains duplicate constraint IDs."
+        }
+
+        require(keys.size == keys.toSet().size) {
+            "Academic configuration contains duplicate constraint types."
         }
     }
 }

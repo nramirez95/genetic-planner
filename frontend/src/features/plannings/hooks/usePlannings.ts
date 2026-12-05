@@ -27,6 +27,22 @@ export function usePlanning(id: string) {
     });
 }
 
+export function useCreateAcademicPlanning() {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: planningsApi.createAcademic,
+
+        onSuccess: async () => {
+            await queryClient.invalidateQueries({
+                queryKey: planningQueryKeys.all,
+            });
+        },
+
+        retry: false,
+    });
+}
+
 export function useDeletePlanning() {
     const queryClient = useQueryClient();
 

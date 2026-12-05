@@ -1,3 +1,4 @@
+import type {ConstraintValues} from "../../constraints/types/constraints.ts";
 
 export const WIZARD_STEPS = [
     { id: 'basics', label: 'Basics' },
@@ -44,4 +45,5 @@ export interface AcademicWizardValues {
         end: string;
         label: string | null;
     }>;
+    constraints: ConstraintValues[];
 }

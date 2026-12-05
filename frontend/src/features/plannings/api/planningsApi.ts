@@ -1,6 +1,8 @@
 
 import { apiClient } from '../../../api/client';
+
 import type { PlanningSummary } from '../types/planning';
+import type { AcademicPlanningRequest } from '../types/academicPlanning';
 
 const BASE_PATH = '/api/plannings';
 
@@ -16,6 +18,17 @@ export const planningsApi = {
     async getById(id: string): Promise<PlanningSummary> {
         const response = await apiClient.get<PlanningSummary>(
             `${BASE_PATH}/${encodeURIComponent(id)}`
+        );
+
+        return response.data;
+    },
+
+    async createAcademic(
+        request: AcademicPlanningRequest,
+    ): Promise<PlanningSummary> {
+        const response = await apiClient.post<PlanningSummary>(
+            `${BASE_PATH}/from-template/academic`,
+            request,
         );
 
         return response.data;

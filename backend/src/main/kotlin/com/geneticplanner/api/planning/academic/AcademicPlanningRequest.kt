@@ -1,5 +1,6 @@
 package com.geneticplanner.api.planning.academic
 
+import com.geneticplanner.api.planning.ConstraintRequest
 import com.geneticplanner.api.planning.OptimizationConfigurationRequest
 import jakarta.validation.Valid
 import jakarta.validation.constraints.Min
@@ -32,7 +33,10 @@ data class AcademicPlanningRequest(
 
     @field:Valid
     val optimizationConfiguration:
-    OptimizationConfigurationRequest? = null
+    OptimizationConfigurationRequest? = null,
+
+    @field:Valid
+    val constraints: List<@Valid ConstraintRequest>? = null
 )
 
 data class AcademicTeacherRequest(

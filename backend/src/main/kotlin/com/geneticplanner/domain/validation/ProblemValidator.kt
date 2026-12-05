@@ -52,6 +52,12 @@ class ProblemValidator {
             errors = errors
         )
 
+        validateUniqueIds(
+            entityType = "Constraint",
+            ids = problem.constraints.map { it.id },
+            errors = errors
+        )
+
         problem.activities.forEach { activity ->
             validateUniqueIds(
                 entityType = "ResourceRequirement",
