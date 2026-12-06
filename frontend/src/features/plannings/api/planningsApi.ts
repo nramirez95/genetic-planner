@@ -34,6 +34,17 @@ export const planningsApi = {
         return response.data;
     },
 
+    async updateAcademic(
+        request: AcademicPlanningRequest,
+    ): Promise<PlanningSummary> {
+        const response = await apiClient.put<PlanningSummary>(
+            `${BASE_PATH}/from-template/academic/${encodeURIComponent(request.id)}`,
+            request,
+        );
+
+        return response.data;
+    },
+
     async delete(id: string): Promise<void> {
         await apiClient.delete(
             `${BASE_PATH}/${encodeURIComponent(id)}`

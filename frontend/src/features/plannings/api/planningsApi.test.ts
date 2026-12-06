@@ -24,11 +24,13 @@ vi.mock('../../../api/client', () => ({
     apiClient: {
         get: vi.fn(),
         post: vi.fn(),
+        put: vi.fn(),
         delete: vi.fn(),
     },
 }));
 
 const mockedPost = vi.mocked(apiClient.post);
+const mockedPut = vi.mocked(apiClient.put);
 
 beforeEach(() => {
     vi.resetAllMocks();
@@ -239,6 +241,101 @@ describe('Academic planning API', () => {
 
         await expect(
             planningsApi.createAcademic(request),
+        ).rejects.toThrow('Network Error');
+    });
+});
+
+describe('Academic planning update API', () => {
+    it('updates an existing academic planning', async () => {
+        const request = toAcademicPlanningRequest(
+            createAcademicWizardFixture(),
+        );
+
+        mockedPut.mockResolvedValue({
+            data: createPlanningResponse(),
+            status: 200,
+        });
+
+        await planningsApi.updateAcademic(request);
+
+        expect(mockedPut).toHaveBeenCalledTimes(1);
+
+        expect(mockedPut).toHaveBeenCalledWith(
+            '/api/plannings/from-template/academic/planning-1',
+            request,
+        );
+    });
+
+    it('returns the updated planning', async () => {
+        const request = toAcademicPlanningRequest(
+            createAcademicWizardFixture(),
+        );
+
+        const response = {
+            ...createPlanningResponse(),
+            name: 'Updated academic planning',
+        };
+
+        mockedPut.mockResolvedValue({
+            data: response,
+        });
+
+        await expect(
+            planningsApi.updateAcademic(request),
+        ).resolves.toEqual(response);
+    });
+
+    it('preserves the original planning identifier', async () => {
+        const request = toAcademicPlanningRequest(
+            createAcademicWizardFixture({
+                name: 'Modified planning',
+            }),
+        );
+
+        mockedPut.mockResolvedValue({
+            data: createPlanningResponse(),
+        });
+
+        await planningsApi.updateAcademic(request);
+
+        expect(mockedPut).toHaveBeenCalledWith(
+            expect.stringContaining('/planning-1'),
+            expect.objectContaining({
+                id: 'planning-1',
+                name: 'Modified planning',
+            }),
+        );
+    });
+
+    it('propagates a missing planning error', async () => {
+        const request = toAcademicPlanningRequest(
+            createAcademicWizardFixture(),
+        );
+
+        const error = {
+            response: {
+                status: 404,
+            },
+        };
+
+        mockedPut.mockRejectedValue(error);
+
+        await expect(
+            planningsApi.updateAcademic(request),
+        ).rejects.toBe(error);
+    });
+
+    it('propagates network errors', async () => {
+        const request = toAcademicPlanningRequest(
+            createAcademicWizardFixture(),
+        );
+
+        mockedPut.mockRejectedValue(
+            new Error('Network Error'),
+        );
+
+        await expect(
+            planningsApi.updateAcademic(request),
         ).rejects.toThrow('Network Error');
     });
 });

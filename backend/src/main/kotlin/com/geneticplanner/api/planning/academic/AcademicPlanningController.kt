@@ -10,6 +10,10 @@ import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 import java.net.URI
+import org.springframework.http.HttpStatus
+import org.springframework.web.bind.annotation.PathVariable
+import org.springframework.web.bind.annotation.PutMapping
+import org.springframework.web.server.ResponseStatusException
 
 @RestController
 @RequestMapping("/api/plannings/from-template/academic")
@@ -40,5 +44,32 @@ class AcademicPlanningController(
                 )
             )
             .body(response)
+    }
+
+    @PutMapping("/{id}")
+    fun update(
+        @PathVariable id: String,
+        @Valid @RequestBody request: AcademicPlanningRequest
+    ): ResponseEntity<PlanningResponse> {
+
+        require(id == request.id) {
+            "Planning ID in path and body must match."
+        }
+
+        val configuration =
+            academicMapper.toConfiguration(request)
+
+        val updated =
+            planningService.updateConfiguration(
+                id = id,
+                configuration = configuration
+            ) ?: throw ResponseStatusException(
+                HttpStatus.NOT_FOUND,
+                "Planning '$id' not found."
+            )
+
+        return ResponseEntity.ok(
+            planningApiMapper.toResponse(updated)
+        )
     }
 }

@@ -1,5 +1,5 @@
 import {useState} from 'react';
-import {Alert, Box, Paper, Typography} from '@mui/material';
+import {Box, Paper, Typography} from '@mui/material';
 import {FormProvider, useForm} from 'react-hook-form';
 
 import {type AcademicWizardValues, WIZARD_STEPS,} from '../types/wizard';
@@ -23,6 +23,17 @@ import {STEP_FIELDS, validateWizard, validateWizardStep,} from '../validation/wi
 
 import type {ConfigurableWizardStepId, WizardValidationIssue, WizardValidationResult,} from '../types/wizardValidation';
 
+import {
+    useScheduleGeneration,
+} from '../../generation/hooks/useScheduleGeneration';
+
+import GenerationDialog
+    from '../../generation/components/GenerationDialog';
+
+import {
+    toAcademicPlanningRequest,
+} from '../../plannings/mappers/academicPlanningMapper';
+
 export default function PlanningWizard() {
     const [activeStep, setActiveStep] = useState(0);
 
@@ -41,8 +52,7 @@ export default function PlanningWizard() {
     const [editingFromReview, setEditingFromReview] =
         useState(false);
 
-    const [generationReady, setGenerationReady] =
-        useState(false);
+    const generation = useScheduleGeneration();
 
     const methods = useForm<AcademicWizardValues>({
         mode: 'onTouched',
@@ -172,7 +182,6 @@ export default function PlanningWizard() {
 
         setReviewValidation(result);
         setEditingFromReview(false);
-        setGenerationReady(false);
         setActiveStep(lastStep);
     }
 
@@ -188,7 +197,6 @@ export default function PlanningWizard() {
             return;
         }
 
-        setGenerationReady(false);
         setEditingFromReview(true);
 
         if (stepId === 'timeSlotsLocations') {
@@ -219,17 +227,24 @@ export default function PlanningWizard() {
         setActiveStep(targetIndex);
     }
 
-    function handleGenerate() {
+    async function handleGenerate() {
+        if (generation.isBusy) {
+            return;
+        }
+
         const result = validateCompleteWizard();
 
         setReviewValidation(result);
-        setGenerationReady(result.valid);
 
         if (!result.valid) {
             return;
         }
 
-        // GP-59: create the planning and execute optimization.
+        const request = toAcademicPlanningRequest(
+            getValues(),
+        );
+
+        await generation.start(request);
     }
 
     function handleNext() {
@@ -251,7 +266,6 @@ export default function PlanningWizard() {
     }
 
     function handleBack() {
-        setGenerationReady(false);
 
         if (editingFromReview) {
             openReview();
@@ -339,19 +353,12 @@ export default function PlanningWizard() {
                             </Typography>
 
                             {renderStep()}
-
-                            {currentStep.id === 'review' && generationReady && (
-                                <Alert severity="info">
-                                    Configuration validated. Schedule generation
-                                    is not available yet.
-                                </Alert>
-                            )}
                         </Box>
 
                         <WizardNavigation
                             activeStep={activeStep}
                             lastStep={lastStep}
-                            isValidating={false}
+                            isValidating={generation.isBusy}
                             editingFromReview={editingFromReview}
                             onBack={handleBack}
                             onNext={handleNext}
@@ -360,6 +367,21 @@ export default function PlanningWizard() {
                     </Paper>
                 </Box>
             </Box>
+
+            <GenerationDialog
+                phase={generation.phase}
+                failure={generation.failure}
+                optimization={getValues('optimization')}
+                onRetry={() => {
+                    void handleGenerate();
+                }}
+                onRecover={() => {
+                    void generation.recover();
+                }}
+                onReturnToReview={
+                    generation.returnToReview
+                }
+            />
         </FormProvider>
     );
 }

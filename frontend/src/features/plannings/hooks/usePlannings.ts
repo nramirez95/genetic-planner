@@ -5,6 +5,10 @@ import {
     useQueryClient,
 } from '@tanstack/react-query';
 
+import {
+    resultQueryKeys,
+} from '../../results/hooks/usePlanningResult';
+
 import { planningsApi } from '../api/planningsApi';
 
 export const planningQueryKeys = {
@@ -52,6 +56,33 @@ export function useDeletePlanning() {
         onSuccess: async (_data, id) => {
             queryClient.removeQueries({
                 queryKey: planningQueryKeys.detail(id),
+                exact: true,
+            });
+
+            await queryClient.invalidateQueries({
+                queryKey: planningQueryKeys.all,
+            });
+
+            queryClient.removeQueries({
+                queryKey: resultQueryKeys.detail(id),
+                exact: true,
+            });
+        },
+    });
+}
+
+export function useUpdateAcademicPlanning() {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationFn: planningsApi.updateAcademic,
+
+        retry: false,
+
+        onSuccess: async (_data, request) => {
+            queryClient.removeQueries({
+                queryKey:
+                    resultQueryKeys.detail(request.id),
                 exact: true,
             });
 
