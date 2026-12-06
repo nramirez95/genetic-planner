@@ -1,12 +1,18 @@
 import {
-    Autocomplete,
     Stack,
-    TextField,
     Typography,
 } from '@mui/material';
 
-import { useFormContext, useWatch } from 'react-hook-form';
-import type { AcademicWizardValues } from '../../wizard/types/wizard';
+import {
+    useFormContext,
+    useWatch,
+} from 'react-hook-form';
+
+import type {
+    AcademicWizardValues,
+} from '../../wizard/types/wizard';
+
+import ReferenceAutocomplete from './ReferenceAutocomplete';
 
 interface BalancedWorkloadSettingsProps {
     value: string[];
@@ -17,38 +23,36 @@ export default function BalancedWorkloadSettings({
                                                      value,
                                                      onChange,
                                                  }: BalancedWorkloadSettingsProps) {
-    const { control } = useFormContext<AcademicWizardValues>();
+    const { control } =
+        useFormContext<AcademicWizardValues>();
 
-    const teachers = useWatch({ control, name: 'teachers' }) ?? [];
+    const teachers =
+        useWatch({ control, name: 'teachers' }) ?? [];
+
+    const teacherOptions = teachers.map(
+        (teacher) => ({
+            id: teacher.id,
+            label: teacher.name || teacher.id,
+        }),
+    );
 
     return (
         <Stack spacing={2}>
-            <Typography variant="body2" color="text.secondary">
-                Select the teachers whose assignment counts should be
-                balanced. At least two teachers are recommended.
+            <Typography
+                variant="body2"
+                color="text.secondary"
+            >
+                Select the teachers whose assignment
+                counts should be balanced. At least
+                two teachers are required.
             </Typography>
 
-            <Autocomplete
-                multiple
-                size="small"
-                options={teachers}
-                getOptionLabel={(teacher) => teacher.name}
-                value={teachers.filter((teacher) =>
-                    value.includes(teacher.id),
-                )}
-                onChange={(_, selected) =>
-                    onChange(selected.map((teacher) => teacher.id))
-                }
-                isOptionEqualToValue={(option, selected) =>
-                    option.id === selected.id
-                }
-                renderInput={(params) => (
-                    <TextField
-                        {...params}
-                        label="Teachers to balance"
-                        helperText="Select at least two teachers for a meaningful comparison."
-                    />
-                )}
+            <ReferenceAutocomplete
+                label="Teachers to balance"
+                helperText="Select at least two teachers for a meaningful comparison."
+                options={teacherOptions}
+                value={value}
+                onChange={onChange}
             />
         </Stack>
     );

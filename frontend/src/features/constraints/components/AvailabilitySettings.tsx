@@ -1,15 +1,28 @@
 import {
-    Autocomplete,
     Box,
     FormControlLabel,
     Stack,
     Switch,
-    TextField,
     Typography,
 } from '@mui/material';
 
-import { useFormContext, useWatch } from 'react-hook-form';
-import type { AcademicWizardValues } from '../../wizard/types/wizard';
+import {
+    useFormContext,
+    useWatch,
+} from 'react-hook-form';
+
+import type {
+    AcademicWizardValues,
+} from '../../wizard/types/wizard';
+
+import {
+    findInvalidRuleIds,
+    removeReferenceRule,
+    updateReferenceRule,
+} from '../utils/constraintReferences';
+
+import ReferenceAutocomplete from './ReferenceAutocomplete';
+import InvalidReferencesAlert from './InvalidReferencesAlert';
 
 interface AvailabilitySettingsProps {
     value: Record<string, string[]>;
@@ -20,11 +33,15 @@ export default function AvailabilitySettings({
                                                  value,
                                                  onChange,
                                              }: AvailabilitySettingsProps) {
-    const { control } = useFormContext<AcademicWizardValues>();
+    const { control } =
+        useFormContext<AcademicWizardValues>();
 
-    const teachers = useWatch({ control, name: 'teachers' }) ?? [];
+    const teachers =
+        useWatch({ control, name: 'teachers' }) ?? [];
+
     const studentGroups =
         useWatch({ control, name: 'studentGroups' }) ?? [];
+
     const teachingPeriods =
         useWatch({ control, name: 'teachingPeriods' }) ?? [];
 
@@ -39,39 +56,85 @@ export default function AvailabilitySettings({
         })),
     ];
 
-    const periodOptions = teachingPeriods.map((period) => ({
-        id: period.id,
-        label: period.label || `${period.start} – ${period.end}`,
-    }));
+    const periodOptions = teachingPeriods.map(
+        (period) => ({
+            id: period.id,
+            label:
+                period.label ||
+                `${period.start} – ${period.end}`,
+        }),
+    );
 
-    function toggleResource(resourceId: string, enabled: boolean) {
-        const next = { ...value };
+    const invalidResourceIds = findInvalidRuleIds(
+        value,
+        resources.map((resource) => resource.id),
+    );
 
+    function toggleResource(
+        resourceId: string,
+        enabled: boolean,
+    ) {
         if (enabled) {
-            next[resourceId] = teachingPeriods.map((period) => period.id);
+            onChange(
+                updateReferenceRule(
+                    value,
+                    resourceId,
+                    teachingPeriods.map(
+                        (period) => period.id,
+                    ),
+                    true,
+                ),
+            );
         } else {
-            delete next[resourceId];
+            onChange(
+                removeReferenceRule(
+                    value,
+                    resourceId,
+                ),
+            );
         }
-
-        onChange(next);
     }
 
-    function updatePeriods(resourceId: string, periodIds: string[]) {
-        onChange({
-            ...value,
-            [resourceId]: periodIds,
-        });
+    function updatePeriods(
+        resourceId: string,
+        periodIds: string[],
+    ) {
+        onChange(
+            updateReferenceRule(
+                value,
+                resourceId,
+                periodIds,
+                true,
+            ),
+        );
     }
 
     return (
         <Stack spacing={2}>
-            <Typography variant="body2" color="text.secondary">
-                Enable availability rules for individual resources.
-                Resources without an explicit rule are unrestricted.
+            <Typography
+                variant="body2"
+                color="text.secondary"
+            >
+                Enable availability rules for individual
+                resources. Resources without an explicit
+                rule are unrestricted.
             </Typography>
 
+            <InvalidReferencesAlert
+                entityLabel="resource"
+                invalidIds={invalidResourceIds}
+                onRemove={(id) =>
+                    onChange(
+                        removeReferenceRule(value, id),
+                    )
+                }
+            />
+
             {resources.map((resource) => {
-                const enabled = Object.hasOwn(value, resource.id);
+                const enabled = Object.hasOwn(
+                    value,
+                    resource.id,
+                );
 
                 return (
                     <Box
@@ -88,41 +151,35 @@ export default function AvailabilitySettings({
                                 <Switch
                                     checked={enabled}
                                     onChange={(_, checked) =>
-                                        toggleResource(resource.id, checked)
+                                        toggleResource(
+                                            resource.id,
+                                            checked,
+                                        )
                                     }
                                 />
                             }
-                            label={`${resource.name} (${resource.type})`}
+                            label={
+                                `${resource.name} (${resource.type})`
+                            }
                         />
 
                         {enabled && (
-                            <Autocomplete
-                                multiple
-                                size="small"
-                                options={periodOptions}
-                                value={periodOptions.filter((period) =>
-                                    (value[resource.id] ?? []).includes(
-                                        period.id,
-                                    ),
-                                )}
-                                onChange={(_, selected) =>
-                                    updatePeriods(
-                                        resource.id,
-                                        selected.map((period) => period.id),
-                                    )
-                                }
-                                isOptionEqualToValue={(option, selected) =>
-                                    option.id === selected.id
-                                }
-                                renderInput={(params) => (
-                                    <TextField
-                                        {...params}
-                                        label="Available teaching periods"
-                                        helperText="An empty selection means the resource is unavailable."
-                                    />
-                                )}
-                                sx={{ mt: 2 }}
-                            />
+                            <Box sx={{ mt: 2 }}>
+                                <ReferenceAutocomplete
+                                    label="Available teaching periods"
+                                    helperText="An empty selection means the resource is unavailable."
+                                    options={periodOptions}
+                                    value={
+                                        value[resource.id] ?? []
+                                    }
+                                    onChange={(periodIds) =>
+                                        updatePeriods(
+                                            resource.id,
+                                            periodIds,
+                                        )
+                                    }
+                                />
+                            </Box>
                         )}
                     </Box>
                 );

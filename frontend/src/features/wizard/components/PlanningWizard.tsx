@@ -1,42 +1,27 @@
+import {useState} from 'react';
+import {Alert, Box, Paper, Typography} from '@mui/material';
+import {FormProvider, useForm} from 'react-hook-form';
 
-import { useState } from 'react';
-import { Box, Paper, Typography } from '@mui/material';
-import { FormProvider, useForm } from 'react-hook-form';
-
-import { basicsSchema } from '../schemas/basicsSchema';
-import {
-    WIZARD_STEPS,
-    type AcademicWizardValues,
-} from '../types/wizard';
+import {type AcademicWizardValues, WIZARD_STEPS,} from '../types/wizard';
 
 import BasicsStep from '../steps/BasicsStep';
-import PendingStep from '../steps/PendingStep';
 import WizardStepper from './WizardStepper';
 import WizardNavigation from './WizardNavigation';
-import { resourcesSchema } from '../../resources/schemas/resourcesSchema';
 import ResourcesStep from '../steps/ResourcesStep';
 import ActivitiesStep from '../steps/ActivitiesStep';
-import { validateActivities } from '../../activities/schemas/activitiesSchema';
-import TimeSlotsLocationsStep, {
-    type SchedulingTab,
-} from '../steps/TimeSlotsLocationsStep';
-import { validateTeachingPeriods } from '../../scheduling/schemas/teachingPeriodsSchema';
-
-import { classroomsSchema } from '../../scheduling/schemas/classroomsSchema';
+import ReviewStep from '../steps/ReviewStep';
+import TimeSlotsLocationsStep, {type SchedulingTab,} from '../steps/TimeSlotsLocationsStep';
 
 import styles from './PlanningWizard.module.css';
 import {createDefaultConstraints} from "../../constraints/constants/constraintDefinitions.ts";
 import ConstraintsStep from "../steps/ConstraintsStep.tsx";
-import {validateConstraints} from "../../constraints/schemas/constraintsSchema.ts";
 import OptimizationStep from '../steps/OptimizationStep';
 
-import {
-    createDefaultOptimizationFormValues,
-} from '../../optimization/constants/optimizationPresets';
+import {createDefaultOptimizationFormValues,} from '../../optimization/constants/optimizationPresets';
 
-import {
-    optimizationFormSchema,
-} from '../../optimization/schemas/optimizationSchema';
+import {STEP_FIELDS, validateWizard, validateWizardStep,} from '../validation/wizardValidation';
+
+import type {ConfigurableWizardStepId, WizardValidationIssue, WizardValidationResult,} from '../types/wizardValidation';
 
 export default function PlanningWizard() {
     const [activeStep, setActiveStep] = useState(0);
@@ -49,6 +34,15 @@ export default function PlanningWizard() {
 
     const [validationRequestId, setValidationRequestId] =
         useState(0);
+
+    const [reviewValidation, setReviewValidation] =
+        useState<WizardValidationResult | null>(null);
+
+    const [editingFromReview, setEditingFromReview] =
+        useState(false);
+
+    const [generationReady, setGenerationReady] =
+        useState(false);
 
     const methods = useForm<AcademicWizardValues>({
         mode: 'onTouched',
@@ -77,351 +71,177 @@ export default function PlanningWizard() {
     const currentStep = WIZARD_STEPS[activeStep];
     const lastStep = WIZARD_STEPS.length - 1;
 
-    function validateCurrentStep(): boolean {
-        if (currentStep.id === 'resources') {
-            clearErrors(['teachers', 'studentGroups']);
-
-            const values = getValues();
-
-            const result = resourcesSchema.safeParse({
-                teachers: values.teachers,
-                studentGroups: values.studentGroups,
+    function applyValidationErrors(
+        issues: WizardValidationIssue[],
+    ) {
+        for (const issue of issues) {
+            setError(issue.path, {
+                type: 'validate',
+                message: issue.message,
             });
-
-            if (result.success) {
-                return true;
-            }
-
-            for (const issue of result.error.issues) {
-                const [collection, index, property] = issue.path;
-
-                if (
-                    collection !== 'teachers' &&
-                    collection !== 'studentGroups'
-                ) {
-                    continue;
-                }
-
-                if (
-                    typeof index === 'number' &&
-                    (property === 'id' ||
-                        property === 'name' ||
-                        property === 'size')
-                ) {
-                    const path =
-                        `${collection}.${index}.${property}` as
-                            | `teachers.${number}.id`
-                            | `teachers.${number}.name`
-                            | `studentGroups.${number}.id`
-                            | `studentGroups.${number}.name`
-                            | `studentGroups.${number}.size`;
-
-                    setError(path, {
-                        type: 'validate',
-                        message: issue.message,
-                    });
-                } else {
-                    setError(collection, {
-                        type: 'validate',
-                        message: issue.message,
-                    });
-                }
-            }
-
-            return false;
         }
+    }
 
-        if (currentStep.id === 'activities') {
-            clearErrors('lessons');
+    function focusSchedulingErrors(
+        issues: WizardValidationIssue[],
+    ) {
+        const periodIndices = issues
+            .filter(
+                (issue) =>
+                    issue.path.startsWith('teachingPeriods.'),
+            )
+            .map((issue) => {
+                const [, index] = issue.path.split('.');
 
-            const values = getValues();
-            const result = validateActivities(values);
-
-            if (!result.success) {
-                for (const issue of result.error.issues) {
-                    const [index, property] = issue.path;
-
-                    if (
-                        typeof index === 'number' &&
-                        typeof property === 'string'
-                    ) {
-                        setError(
-                            `lessons.${index}.${property}` as
-                                `lessons.${number}.${keyof AcademicWizardValues['lessons'][number]}`,
-                            {
-                                type: 'validate',
-                                message: issue.message,
-                            },
-                        );
-                    }
-                }
-
-                return false;
-            }
-
-            for (const issue of result.issues) {
-                const path =
-                    `lessons.${issue.index}.${issue.field}` as
-                        `lessons.${number}.${keyof AcademicWizardValues['lessons'][number]}`;
-
-                setError(path, {
-                    type: 'validate',
-                    message: issue.message,
-                });
-            }
-
-            return result.issues.length === 0;
-        }
-
-        if (currentStep.id === 'timeSlotsLocations') {
-            clearErrors(['classrooms', 'teachingPeriods']);
-
-            const values = getValues();
-
-            let isValid = true;
-            let firstInvalidPeriodIndex: number | null = null;
-            let hasClassroomErrors = false;
-
-            const classroomsResult = classroomsSchema.safeParse(
-                values.classrooms,
+                return Number(index);
+            })
+            .filter(
+                (index) =>
+                    Number.isInteger(index) && index >= 0,
             );
 
-            if (!classroomsResult.success) {
-                isValid = false;
-                hasClassroomErrors = true;
+        const hasPeriodErrors = issues.some(
+            (issue) =>
+                issue.path === 'teachingPeriods' ||
+                issue.path.startsWith('teachingPeriods.'),
+        );
 
-                for (const issue of classroomsResult.error.issues) {
-                    const [index, property] = issue.path;
+        const hasClassroomErrors = issues.some(
+            (issue) =>
+                issue.path === 'classrooms' ||
+                issue.path.startsWith('classrooms.'),
+        );
 
-                    if (
-                        typeof index === 'number' &&
-                        (
-                            property === 'id' ||
-                            property === 'name' ||
-                            property === 'capacity'
-                        )
-                    ) {
-                        setError(
-                            `classrooms.${index}.${property}` as
-                                | `classrooms.${number}.id`
-                                | `classrooms.${number}.name`
-                                | `classrooms.${number}.capacity`,
-                            {
-                                type: 'validate',
-                                message: issue.message,
-                            },
-                        );
-                    }
-                }
-            }
+        if (hasPeriodErrors) {
+            setSchedulingTab('periods');
 
-            const periodsResult = validateTeachingPeriods(
-                values.teachingPeriods,
-                values.horizonStart,
-                values.horizonEnd,
+            setInvalidPeriodIndex(
+                periodIndices.length > 0
+                    ? Math.min(...periodIndices)
+                    : null,
+            );
+        } else if (hasClassroomErrors) {
+            setSchedulingTab('classrooms');
+            setInvalidPeriodIndex(null);
+        } else {
+            setInvalidPeriodIndex(null);
+        }
+
+        if (hasPeriodErrors || hasClassroomErrors) {
+            setValidationRequestId(
+                (current) => current + 1,
+            );
+        }
+    }
+
+    function validateCurrentStep(): boolean {
+        if (currentStep.id === 'review') {
+            return true;
+        }
+
+        const stepId = currentStep.id;
+
+        clearErrors(STEP_FIELDS[stepId]);
+
+        const result = validateWizardStep(
+            stepId,
+            getValues(),
+        );
+
+        applyValidationErrors(result.issues);
+
+        if (stepId === 'timeSlotsLocations') {
+            focusSchedulingErrors(result.issues);
+        }
+
+        return result.valid;
+    }
+
+    function validateCompleteWizard(): WizardValidationResult {
+        clearErrors();
+
+        const result = validateWizard(getValues());
+
+        applyValidationErrors(result.issues);
+
+        return result;
+    }
+
+    function openReview() {
+        const result = validateCompleteWizard();
+
+        setReviewValidation(result);
+        setEditingFromReview(false);
+        setGenerationReady(false);
+        setActiveStep(lastStep);
+    }
+
+    function handleEditFromReview(
+        stepId: ConfigurableWizardStepId,
+        tab?: SchedulingTab,
+    ) {
+        const targetIndex = WIZARD_STEPS.findIndex(
+            (step) => step.id === stepId,
+        );
+
+        if (targetIndex < 0) {
+            return;
+        }
+
+        setGenerationReady(false);
+        setEditingFromReview(true);
+
+        if (stepId === 'timeSlotsLocations') {
+            const result = validateWizardStep(
+                stepId,
+                getValues(),
             );
 
-            if (!periodsResult.success) {
-                isValid = false;
+            if (tab) {
+                setSchedulingTab(tab);
 
-                for (const issue of periodsResult.error.issues) {
-                    const [index, property] = issue.path;
+                const prefix = tab === 'periods'
+                    ? 'teachingPeriods'
+                    : 'classrooms';
 
-                    if (typeof index === 'number') {
-                        firstInvalidPeriodIndex =
-                            firstInvalidPeriodIndex === null
-                                ? index
-                                : Math.min(firstInvalidPeriodIndex, index);
-                    }
-
-                    if (
-                        typeof index === 'number' &&
-                        (
-                            property === 'id' ||
-                            property === 'start' ||
-                            property === 'end' ||
-                            property === 'label'
-                        )
-                    ) {
-                        setError(
-                            `teachingPeriods.${index}.${property}` as
-                                | `teachingPeriods.${number}.id`
-                                | `teachingPeriods.${number}.start`
-                                | `teachingPeriods.${number}.end`
-                                | `teachingPeriods.${number}.label`,
-                            {
-                                type: 'validate',
-                                message: issue.message,
-                            },
-                        );
-                    }
-                }
+                focusSchedulingErrors(
+                    result.issues.filter(
+                        (issue) =>
+                            issue.path === prefix ||
+                            issue.path.startsWith(`${prefix}.`),
+                    ),
+                );
             } else {
-                for (const issue of periodsResult.issues) {
-                    isValid = false;
-
-                    firstInvalidPeriodIndex =
-                        firstInvalidPeriodIndex === null
-                            ? issue.index
-                            : Math.min(firstInvalidPeriodIndex, issue.index);
-
-                    setError(
-                        `teachingPeriods.${issue.index}.${issue.field}` as
-                            | `teachingPeriods.${number}.id`
-                            | `teachingPeriods.${number}.start`
-                            | `teachingPeriods.${number}.end`,
-                        {
-                            type: 'validate',
-                            message: issue.message,
-                        },
-                    );
-                }
-            }
-
-            if (!isValid) {
-                // Prioritize teaching period errors.
-                if (firstInvalidPeriodIndex !== null) {
-                    setSchedulingTab('periods');
-                    setInvalidPeriodIndex(firstInvalidPeriodIndex);
-                } else if (hasClassroomErrors) {
-                    setSchedulingTab('classrooms');
-                    setInvalidPeriodIndex(null);
-                }
-
-                setValidationRequestId((current) => current + 1);
-            } else {
-                setInvalidPeriodIndex(null);
-            }
-
-            return isValid;
-        }
-
-        if (currentStep.id === 'constraints') {
-            clearErrors('constraints');
-
-            const result = validateConstraints(getValues());
-
-            if (!result.success) {
-                if ('error' in result) {
-                    for (const issue of result.error.issues) {
-                        const [index, property] = issue.path;
-
-                        if (
-                            typeof index === 'number' &&
-                            typeof property === 'string'
-                        ) {
-                            setError(
-                                `constraints.${index}.${property}` as
-                                    `constraints.${number}.${keyof AcademicWizardValues['constraints'][number]}`,
-                                {
-                                    type: 'validate',
-                                    message: issue.message,
-                                },
-                            );
-                        }
-                    }
-                } else {
-                    for (const issue of result.issues) {
-                        setError(
-                            `constraints.${issue.index}.${issue.field}` as
-                                `constraints.${number}.${keyof AcademicWizardValues['constraints'][number]}`,
-                            {
-                                type: 'validate',
-                                message: issue.message,
-                            },
-                        );
-                    }
-                }
-
-                return false;
-            }
-
-            return true;
-        }
-
-        if (currentStep.id === 'optimization') {
-            clearErrors('optimization');
-
-            const result = optimizationFormSchema.safeParse(
-                getValues('optimization'),
-            );
-
-            if (result.success) {
-                return true;
-            }
-
-            for (const issue of result.error.issues) {
-                const [section, property] = issue.path;
-
-                if (section === 'preset') {
-                    setError('optimization.preset', {
-                        type: 'validate',
-                        message: issue.message,
-                    });
-
-                    continue;
-                }
-
-                if (
-                    section === 'configuration' &&
-                    typeof property === 'string'
-                ) {
-                    const path =
-                        `optimization.configuration.${property}` as
-                            `optimization.configuration.${keyof AcademicWizardValues['optimization']['configuration']}`;
-
-                    setError(path, {
-                        type: 'validate',
-                        message: issue.message,
-                    });
-                }
-            }
-
-            return false;
-        }
-
-        if (currentStep.id !== 'basics') {
-            return true;
-        }
-
-        const values = getValues();
-
-        clearErrors([
-            'name',
-            'horizonStart',
-            'horizonEnd',
-        ]);
-
-        const result = basicsSchema.safeParse({
-            name: values.name,
-            horizonStart: values.horizonStart,
-            horizonEnd: values.horizonEnd,
-        });
-
-        if (result.success) {
-            return true;
-        }
-
-        for (const issue of result.error.issues) {
-            const field = issue.path[0];
-
-            if (
-                field === 'name' ||
-                field === 'horizonStart' ||
-                field === 'horizonEnd'
-            ) {
-                setError(field, {
-                    type: 'validate',
-                    message: issue.message,
-                });
+                focusSchedulingErrors(result.issues);
             }
         }
 
-        return false;
+        setActiveStep(targetIndex);
+    }
+
+    function handleGenerate() {
+        const result = validateCompleteWizard();
+
+        setReviewValidation(result);
+        setGenerationReady(result.valid);
+
+        if (!result.valid) {
+            return;
+        }
+
+        // GP-59: create the planning and execute optimization.
     }
 
     function handleNext() {
         if (!validateCurrentStep()) {
+            return;
+        }
+
+        if (
+            editingFromReview ||
+            activeStep === lastStep - 1
+        ) {
+            openReview();
             return;
         }
 
@@ -431,6 +251,13 @@ export default function PlanningWizard() {
     }
 
     function handleBack() {
+        setGenerationReady(false);
+
+        if (editingFromReview) {
+            openReview();
+            return;
+        }
+
         setActiveStep((previous) =>
             Math.max(previous - 1, 0),
         );
@@ -458,7 +285,15 @@ export default function PlanningWizard() {
             case 'optimization':
                 return <OptimizationStep />;
             case 'review':
-                return <PendingStep title={currentStep.label} />;
+                return (
+                    <ReviewStep
+                        validation={
+                            reviewValidation ??
+                            validateWizard(getValues())
+                        }
+                        onEdit={handleEditFromReview}
+                    />
+                );
         }
     }
 
@@ -480,7 +315,15 @@ export default function PlanningWizard() {
                         variant="outlined"
                         className={styles.stepperPanel}
                     >
-                        <WizardStepper activeStep={activeStep} />
+                        <WizardStepper
+                            activeStep={activeStep}
+                            hasReviewed={reviewValidation !== null}
+                            invalidSteps={
+                                reviewValidation?.issues.map(
+                                    (issue) => issue.stepId,
+                                ) ?? []
+                            }
+                        />
                     </Paper>
 
                     <Paper
@@ -496,14 +339,23 @@ export default function PlanningWizard() {
                             </Typography>
 
                             {renderStep()}
+
+                            {currentStep.id === 'review' && generationReady && (
+                                <Alert severity="info">
+                                    Configuration validated. Schedule generation
+                                    is not available yet.
+                                </Alert>
+                            )}
                         </Box>
 
                         <WizardNavigation
                             activeStep={activeStep}
                             lastStep={lastStep}
                             isValidating={false}
+                            editingFromReview={editingFromReview}
                             onBack={handleBack}
                             onNext={handleNext}
+                            onGenerate={handleGenerate}
                         />
                     </Paper>
                 </Box>

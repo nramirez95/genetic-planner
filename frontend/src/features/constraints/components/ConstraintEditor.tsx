@@ -161,30 +161,18 @@ export default function ConstraintEditor() {
                             <Box>
                                 <AvailabilitySettings
                                     value={
-                                        constraint
-                                            .availableTimeSlotIdsByResourceId ??
-                                        {}
+                                        constraint.availableTimeSlotIdsByResourceId ?? {}
                                     }
                                     onChange={(value) =>
-                                        updateConstraint(
-                                            'AVAILABILITY',
-                                            {
-                                                availableTimeSlotIdsByResourceId:
-                                                value,
-                                            },
-                                        )
+                                        updateConstraint('AVAILABILITY', {
+                                            availableTimeSlotIdsByResourceId: value,
+                                        })
                                     }
                                 />
 
-                                {constraintErrors
-                                    ?.availableTimeSlotIdsByResourceId
-                                    ?.message && (
+                                {availabilityErrorMessage && (
                                     <FormHelperText error>
-                                        {availabilityErrorMessage && (
-                                            <FormHelperText error>
-                                                {availabilityErrorMessage}
-                                            </FormHelperText>
-                                        )}
+                                        {availabilityErrorMessage}
                                     </FormHelperText>
                                 )}
                             </Box>
@@ -194,30 +182,18 @@ export default function ConstraintEditor() {
                             <Box>
                                 <PreferredTimeSlotSettings
                                     value={
-                                        constraint
-                                            .preferredTimeSlotIdsByActivityId ??
-                                        {}
+                                        constraint.preferredTimeSlotIdsByActivityId ?? {}
                                     }
                                     onChange={(value) =>
-                                        updateConstraint(
-                                            'PREFERRED_TIME_SLOT',
-                                            {
-                                                preferredTimeSlotIdsByActivityId:
-                                                value,
-                                            },
-                                        )
+                                        updateConstraint('PREFERRED_TIME_SLOT', {
+                                            preferredTimeSlotIdsByActivityId: value,
+                                        })
                                     }
                                 />
 
-                                {constraintErrors
-                                    ?.preferredTimeSlotIdsByActivityId
-                                    ?.message && (
+                                {preferredTimeSlotErrorMessage && (
                                     <FormHelperText error>
-                                        {preferredTimeSlotErrorMessage && (
-                                            <FormHelperText error>
-                                                {preferredTimeSlotErrorMessage}
-                                            </FormHelperText>
-                                        )}
+                                        {preferredTimeSlotErrorMessage}
                                     </FormHelperText>
                                 )}
                             </Box>
