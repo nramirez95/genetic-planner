@@ -99,5 +99,20 @@ export function toAcademicPlanningRequest(
         })),
 
         constraints: values.constraints.map(toConstraintRequest),
+
+        optimizationConfiguration: {
+            populationSize:
+            values.optimization.configuration.populationSize,
+            generationLimit:
+            values.optimization.configuration.generationLimit,
+            mutationProbability:
+            values.optimization.configuration.mutationProbability,
+            crossoverProbability:
+            values.optimization.configuration.crossoverProbability,
+            eliteCount:
+            values.optimization.configuration.eliteCount,
+            randomSeed:
+            values.optimization.configuration.randomSeed,
+        },
     };
 }

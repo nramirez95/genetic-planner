@@ -1,5 +1,8 @@
 
 import type { ConstraintKey } from '../../constraints/types/constraints';
+import type {
+    OptimizationConfiguration,
+} from '../../optimization/types/optimization';
 
 export interface AcademicTeacherRequest {
     id: string;
@@ -61,4 +64,6 @@ export interface AcademicPlanningRequest {
     teachingPeriods: AcademicTeachingPeriodRequest[];
 
     constraints: ConstraintRequest[];
+
+    optimizationConfiguration: OptimizationConfiguration;
 }

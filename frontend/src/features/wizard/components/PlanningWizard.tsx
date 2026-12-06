@@ -28,6 +28,15 @@ import styles from './PlanningWizard.module.css';
 import {createDefaultConstraints} from "../../constraints/constants/constraintDefinitions.ts";
 import ConstraintsStep from "../steps/ConstraintsStep.tsx";
 import {validateConstraints} from "../../constraints/schemas/constraintsSchema.ts";
+import OptimizationStep from '../steps/OptimizationStep';
+
+import {
+    createDefaultOptimizationFormValues,
+} from '../../optimization/constants/optimizationPresets';
+
+import {
+    optimizationFormSchema,
+} from '../../optimization/schemas/optimizationSchema';
 
 export default function PlanningWizard() {
     const [activeStep, setActiveStep] = useState(0);
@@ -55,6 +64,7 @@ export default function PlanningWizard() {
             classrooms: [],
             teachingPeriods: [],
             constraints: createDefaultConstraints(),
+            optimization: createDefaultOptimizationFormValues(),
         },
     });
 
@@ -329,6 +339,47 @@ export default function PlanningWizard() {
             return true;
         }
 
+        if (currentStep.id === 'optimization') {
+            clearErrors('optimization');
+
+            const result = optimizationFormSchema.safeParse(
+                getValues('optimization'),
+            );
+
+            if (result.success) {
+                return true;
+            }
+
+            for (const issue of result.error.issues) {
+                const [section, property] = issue.path;
+
+                if (section === 'preset') {
+                    setError('optimization.preset', {
+                        type: 'validate',
+                        message: issue.message,
+                    });
+
+                    continue;
+                }
+
+                if (
+                    section === 'configuration' &&
+                    typeof property === 'string'
+                ) {
+                    const path =
+                        `optimization.configuration.${property}` as
+                            `optimization.configuration.${keyof AcademicWizardValues['optimization']['configuration']}`;
+
+                    setError(path, {
+                        type: 'validate',
+                        message: issue.message,
+                    });
+                }
+            }
+
+            return false;
+        }
+
         if (currentStep.id !== 'basics') {
             return true;
         }
@@ -405,6 +456,7 @@ export default function PlanningWizard() {
             case 'constraints':
                 return <ConstraintsStep />;
             case 'optimization':
+                return <OptimizationStep />;
             case 'review':
                 return <PendingStep title={currentStep.label} />;
         }

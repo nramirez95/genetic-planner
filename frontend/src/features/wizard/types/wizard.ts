@@ -1,4 +1,7 @@
 import type {ConstraintValues} from "../../constraints/types/constraints.ts";
+import type {
+    OptimizationFormValues,
+} from '../../optimization/types/optimization';
 
 export const WIZARD_STEPS = [
     { id: 'basics', label: 'Basics' },
@@ -46,4 +49,5 @@ export interface AcademicWizardValues {
         label: string | null;
     }>;
     constraints: ConstraintValues[];
+    optimization: OptimizationFormValues;
 }

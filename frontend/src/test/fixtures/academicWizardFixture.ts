@@ -1,5 +1,8 @@
 
 import type { AcademicWizardValues } from '../../features/wizard/types/wizard';
+import {
+    createDefaultOptimizationFormValues,
+} from '../../features/optimization/constants/optimizationPresets';
 
 import {
     createDefaultConstraints,
@@ -79,6 +82,8 @@ export function createAcademicWizardFixture(
         ],
 
         constraints: createDefaultConstraints(),
+
+        optimization: createDefaultOptimizationFormValues(),
 
         ...overrides,
     };

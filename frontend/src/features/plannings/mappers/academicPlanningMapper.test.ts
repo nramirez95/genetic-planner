@@ -16,6 +16,10 @@ import type {
     ConstraintKey,
     ConstraintValues,
 } from '../../constraints/types/constraints';
+import {
+    createOptimizationConfiguration,
+    OPTIMIZATION_PRESETS
+} from "../../optimization/constants/optimizationPresets.ts";
 
 function createConstraint(
     key: ConstraintKey,
@@ -196,16 +200,6 @@ describe('Academic planning mapper', () => {
         toAcademicPlanningRequest(values);
 
         expect(values).toEqual(originalValues);
-    });
-
-    it('does not include optimization configuration yet', () => {
-        const values = createAcademicWizardFixture();
-
-        const request = toAcademicPlanningRequest(values);
-
-        expect(request).not.toHaveProperty(
-            'optimizationConfiguration',
-        );
     });
 });
 
@@ -590,5 +584,166 @@ describe('Academic planning request serialization', () => {
         expect(
             payload.constraints[1].allowedDifference,
         ).toBe(0);
+    });
+});
+
+describe('Academic optimization mapper', () => {
+    it('maps the default BALANCED configuration', () => {
+        const values = createAcademicWizardFixture();
+
+        const request = toAcademicPlanningRequest(values);
+
+        expect(
+            request.optimizationConfiguration,
+        ).toStrictEqual({
+            populationSize: 100,
+            generationLimit: 300,
+            mutationProbability: 0.15,
+            crossoverProbability: 0.80,
+            eliteCount: 5,
+            randomSeed: null,
+        });
+    });
+
+    it.each([
+        'FAST',
+        'BALANCED',
+        'EXHAUSTIVE',
+    ] as const)(
+        'maps the %s preset configuration',
+        (preset) => {
+            const values = createAcademicWizardFixture({
+                optimization: {
+                    preset,
+                    configuration:
+                        createOptimizationConfiguration(preset),
+                },
+            });
+
+            const request = toAcademicPlanningRequest(values);
+
+            expect(
+                request.optimizationConfiguration,
+            ).toStrictEqual(
+                OPTIMIZATION_PRESETS[preset].configuration,
+            );
+        },
+    );
+
+    it('maps customized optimization parameters', () => {
+        const values = createAcademicWizardFixture({
+            optimization: {
+                preset: 'BALANCED',
+                configuration: {
+                    populationSize: 200,
+                    generationLimit: 500,
+                    mutationProbability: 0.25,
+                    crossoverProbability: 0.90,
+                    eliteCount: 8,
+                    randomSeed: 42,
+                },
+            },
+        });
+
+        const request = toAcademicPlanningRequest(values);
+
+        expect(
+            request.optimizationConfiguration,
+        ).toStrictEqual(
+            values.optimization.configuration,
+        );
+    });
+
+    it.each([null, 0, 42, -42])(
+        'preserves random seed: %s',
+        (randomSeed) => {
+            const values = createAcademicWizardFixture({
+                optimization: {
+                    preset: 'BALANCED',
+                    configuration:
+                        createOptimizationConfiguration(
+                            'BALANCED',
+                            randomSeed,
+                        ),
+                },
+            });
+
+            const request = toAcademicPlanningRequest(values);
+
+            expect(
+                request.optimizationConfiguration.randomSeed,
+            ).toBe(randomSeed);
+        },
+    );
+
+    it('preserves valid zero optimization parameters', () => {
+        const values = createAcademicWizardFixture({
+            optimization: {
+                preset: 'BALANCED',
+                configuration: {
+                    ...createOptimizationConfiguration(),
+                    mutationProbability: 0,
+                    crossoverProbability: 0,
+                    eliteCount: 0,
+                    randomSeed: 0,
+                },
+            },
+        });
+
+        const request = toAcademicPlanningRequest(values);
+
+        expect(
+            request.optimizationConfiguration,
+        ).toStrictEqual({
+            populationSize: 100,
+            generationLimit: 300,
+            mutationProbability: 0,
+            crossoverProbability: 0,
+            eliteCount: 0,
+            randomSeed: 0,
+        });
+    });
+
+    it('does not expose wizard-specific optimization metadata', () => {
+        const values = createAcademicWizardFixture();
+
+        const request = toAcademicPlanningRequest(values);
+
+        expect(request).not.toHaveProperty('optimization');
+
+        expect(
+            request.optimizationConfiguration,
+        ).not.toHaveProperty('preset');
+    });
+
+    it('creates an independent optimization request object', () => {
+        const values = createAcademicWizardFixture();
+
+        const request = toAcademicPlanningRequest(values);
+
+        request.optimizationConfiguration.populationSize = 200;
+
+        expect(
+            values.optimization.configuration.populationSize,
+        ).toBe(100);
+    });
+
+    it('serializes optimization configuration correctly', () => {
+        const values = createAcademicWizardFixture();
+
+        const request = toAcademicPlanningRequest(values);
+
+        const payload = JSON.parse(JSON.stringify(request));
+
+        expect(
+            payload.optimizationConfiguration,
+        ).toStrictEqual({
+            populationSize: 100,
+            generationLimit: 300,
+            mutationProbability: 0.15,
+            crossoverProbability: 0.80,
+            eliteCount: 5,
+            randomSeed: null,
+        });
     });
 });
