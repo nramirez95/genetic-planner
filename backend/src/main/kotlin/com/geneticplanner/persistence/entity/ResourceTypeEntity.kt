@@ -1,18 +1,12 @@
 package com.geneticplanner.persistence.entity
 
-import jakarta.persistence.Column
-import jakarta.persistence.Entity
-import jakarta.persistence.Id
-import jakarta.persistence.JoinColumn
-import jakarta.persistence.ManyToOne
-import jakarta.persistence.FetchType
-import jakarta.persistence.Table
+import jakarta.persistence.*
+import java.util.UUID
 
 @Entity
 @Table(name = "resource_type")
 class ResourceTypeEntity(
 
-    @Id
     @Column(name = "id", nullable = false, length = 255)
     var id: String,
 
@@ -21,5 +15,19 @@ class ResourceTypeEntity(
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "planning_problem_id", nullable = false)
-    var planningProblem: PlanningProblemEntity
-)
+    var planningProblem: PlanningProblemEntity,
+
+    @Column(name = "position", nullable = false)
+    var position: Int
+
+) {
+
+    @Id
+    @Column(
+        name = "persistence_id",
+        nullable = false,
+        updatable = false
+    )
+    var persistenceId: UUID = UUID.randomUUID()
+        protected set
+}

@@ -1,22 +1,14 @@
 package com.geneticplanner.persistence.entity
 
-import jakarta.persistence.Column
-import jakarta.persistence.Entity
-import jakarta.persistence.FetchType
-import jakarta.persistence.Id
-import jakarta.persistence.JoinColumn
-import jakarta.persistence.JoinTable
-import jakarta.persistence.ManyToMany
-import jakarta.persistence.ManyToOne
-import jakarta.persistence.Table
+import jakarta.persistence.*
 import org.hibernate.annotations.JdbcTypeCode
 import org.hibernate.type.SqlTypes
+import java.util.UUID
 
 @Entity
 @Table(name = "activity")
 class ActivityEntity(
 
-    @Id
     @Column(name = "id", nullable = false, length = 255)
     var id: String,
 
@@ -27,6 +19,9 @@ class ActivityEntity(
     @Column(name = "name", nullable = false, length = 255)
     var name: String,
 
+    @Column(name = "position", nullable = false)
+    var position: Int,
+
     @Column(name = "type", length = 100)
     var type: String? = null,
 
@@ -36,34 +31,43 @@ class ActivityEntity(
     @Column(name = "locations_restricted", nullable = false)
     var locationsRestricted: Boolean = false,
 
-    @ManyToMany(fetch = FetchType.LAZY)
-    @JoinTable(
-        name = "activity_allowed_time_slot",
-        joinColumns = [
-            JoinColumn(name = "activity_id")
-        ],
-        inverseJoinColumns = [
-            JoinColumn(name = "time_slot_id")
-        ]
+    @OneToMany(
+        mappedBy = "activity",
+        cascade = [CascadeType.ALL],
+        orphanRemoval = true,
+        fetch = FetchType.LAZY
     )
-    var allowedTimeSlots: MutableSet<TimeSlotEntity> = mutableSetOf(),
+    var allowedTimeSlotLinks:
+    MutableSet<ActivityAllowedTimeSlotEntity> = mutableSetOf(),
 
-    @ManyToMany(fetch = FetchType.LAZY)
-    @JoinTable(
-        name = "activity_allowed_location",
-        joinColumns = [
-            JoinColumn(name = "activity_id")
-        ],
-        inverseJoinColumns = [
-            JoinColumn(name = "location_id")
-        ]
+    @OneToMany(
+        mappedBy = "activity",
+        cascade = [CascadeType.ALL],
+        orphanRemoval = true,
+        fetch = FetchType.LAZY
     )
-    var allowedLocations: MutableSet<LocationEntity> = mutableSetOf(),
+    var allowedLocationLinks:
+    MutableSet<ActivityAllowedLocationEntity> = mutableSetOf(),
 
     @Column(name = "required_location_capacity")
     var requiredLocationCapacity: Int? = null,
 
     @JdbcTypeCode(SqlTypes.JSON)
-    @Column(name = "attributes", nullable = false, columnDefinition = "jsonb")
+    @Column(
+        name = "attributes",
+        nullable = false,
+        columnDefinition = "jsonb"
+    )
     var attributes: Map<String, String> = emptyMap()
-)
+
+) {
+
+    @Id
+    @Column(
+        name = "persistence_id",
+        nullable = false,
+        updatable = false
+    )
+    var persistenceId: UUID = UUID.randomUUID()
+        protected set
+}

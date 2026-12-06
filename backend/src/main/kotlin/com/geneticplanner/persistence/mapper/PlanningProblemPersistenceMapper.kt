@@ -5,9 +5,14 @@ import com.geneticplanner.persistence.entity.*
 import org.springframework.stereotype.Component
 
 @Component
-class PlanningProblemPersistenceMapper (private val constraintMapper: ConstraintPersistenceMapper) {
+class PlanningProblemPersistenceMapper(
+    private val constraintMapper: ConstraintPersistenceMapper
+) {
 
-    fun toPersistence(problem: PlanningProblem): PlanningProblemPersistenceData {
+    fun toPersistence(
+        problem: PlanningProblem
+    ): PlanningProblemPersistenceData {
+
         val problemEntity = PlanningProblemEntity(
             id = problem.id,
             name = problem.name,
@@ -16,128 +21,192 @@ class PlanningProblemPersistenceMapper (private val constraintMapper: Constraint
             planningHorizonEnd = problem.planningHorizon.end
         )
 
-        val resourceTypeEntities = problem.resourceTypes.map {
-            ResourceTypeEntity(
-                id = it.id,
-                name = it.name,
-                planningProblem = problemEntity
-            )
-        }
-
-        val resourceTypesById = resourceTypeEntities.associateBy { it.id }
-
-        val resourceEntities = problem.resources.map {
-            ResourceEntity(
-                id = it.id,
-                name = it.name,
-                planningProblem = problemEntity,
-                type = requireNotNull(resourceTypesById[it.typeId]) {
-                    "Resource '${it.id}' references unknown resource type '${it.typeId}'"
-                },
-                attributes = it.attributes
-            )
-        }
-
-        val resourcesById = resourceEntities.associateBy { it.id }
-
-        val timeSlotEntities = problem.timeSlots.map {
-            TimeSlotEntity(
-                id = it.id,
-                planningProblem = problemEntity,
-                start = it.start,
-                end = it.end,
-                label = it.label
-            )
-        }
-
-        val timeSlotsById = timeSlotEntities.associateBy { it.id }
-
-        val locationEntities = problem.locations.map {
-            LocationEntity(
-                id = it.id,
-                planningProblem = problemEntity,
-                name = it.name,
-                type = it.type,
-                capacity = it.capacity,
-                attributes = it.attributes
-            )
-        }
-
-        val locationsById = locationEntities.associateBy { it.id }
-
-        val activityEntities = problem.activities.map {
-            ActivityEntity(
-                id = it.id,
-                planningProblem = problemEntity,
-                name = it.name,
-                type = it.type,
-
-                timeSlotsRestricted = it.allowedTimeSlotIds != null,
-                locationsRestricted = it.allowedLocationIds != null,
-
-                allowedTimeSlots = it.allowedTimeSlotIds
-                    ?.map { id ->
-                        requireNotNull(timeSlotsById[id]) {
-                            "Activity '${it.id}' references unknown time slot '$id'"
-                        }
-                    }
-                    ?.toMutableSet()
-                    ?: mutableSetOf(),
-
-                allowedLocations = it.allowedLocationIds
-                    ?.map { id ->
-                        requireNotNull(locationsById[id]) {
-                            "Activity '${it.id}' references unknown location '$id'"
-                        }
-                    }
-                    ?.toMutableSet()
-                    ?: mutableSetOf(),
-
-                requiredLocationCapacity = it.requiredLocationCapacity,
-                attributes = it.attributes
-            )
-        }
-
-        val activitiesById = activityEntities.associateBy { it.id }
-
-        val requirementEntities = problem.activities.flatMap { activity ->
-            activity.resourceRequirements.map { requirement ->
-
-                val activityEntity = requireNotNull(activitiesById[activity.id])
-
-                ResourceRequirementEntity(
-                    id = requirement.id,
-                    activity = activityEntity,
-
-                    resourceType = requireNotNull(
-                        resourceTypesById[requirement.resourceTypeId]
-                    ) {
-                        "Requirement '${requirement.id}' references unknown resource type '${requirement.resourceTypeId}'"
-                    },
-
-                    quantity = requirement.quantity,
-
-                    candidateResourcesRestricted =
-                        requirement.candidateResourceIds != null,
-
-                    candidateResources = requirement.candidateResourceIds
-                        ?.map { resourceId ->
-                            requireNotNull(resourcesById[resourceId]) {
-                                "Requirement '${requirement.id}' references unknown resource '$resourceId'"
-                            }
-                        }
-                        ?.toMutableSet()
-                        ?: mutableSetOf()
+        val resourceTypeEntities =
+            problem.resourceTypes.mapIndexed { index, resourceType ->
+                ResourceTypeEntity(
+                    id = resourceType.id,
+                    name = resourceType.name,
+                    planningProblem = problemEntity,
+                    position = index
                 )
             }
-        }
 
-        val constraintEntities = problem.constraints.map { constraint ->
-            constraintMapper.toPersistence(
-                constraint = constraint,
-                planningProblem = problemEntity
-            )
-        }
+        val resourceTypesById =
+            resourceTypeEntities.associateBy { it.id }
+
+        val resourceEntities =
+            problem.resources.mapIndexed { index, resource ->
+                ResourceEntity(
+                    id = resource.id,
+                    name = resource.name,
+                    planningProblem = problemEntity,
+                    type = requireNotNull(
+                        resourceTypesById[resource.typeId]
+                    ) {
+                        "Resource '${resource.id}' references unknown resource type '${resource.typeId}'"
+                    },
+                    position = index,
+                    attributes = resource.attributes
+                )
+            }
+
+        val resourcesById =
+            resourceEntities.associateBy { it.id }
+
+        val timeSlotEntities =
+            problem.timeSlots.mapIndexed { index, timeSlot ->
+                TimeSlotEntity(
+                    id = timeSlot.id,
+                    planningProblem = problemEntity,
+                    start = timeSlot.start,
+                    end = timeSlot.end,
+                    position = index,
+                    label = timeSlot.label
+                )
+            }
+
+        val timeSlotsById =
+            timeSlotEntities.associateBy { it.id }
+
+        val locationEntities =
+            problem.locations.mapIndexed { index, location ->
+                LocationEntity(
+                    id = location.id,
+                    planningProblem = problemEntity,
+                    name = location.name,
+                    position = index,
+                    type = location.type,
+                    capacity = location.capacity,
+                    attributes = location.attributes
+                )
+            }
+
+        val locationsById =
+            locationEntities.associateBy { it.id }
+
+        val activityEntities =
+            problem.activities.mapIndexed { index, activity ->
+
+                val activityEntity = ActivityEntity(
+                    id = activity.id,
+                    planningProblem = problemEntity,
+                    name = activity.name,
+                    position = index,
+                    type = activity.type,
+
+                    timeSlotsRestricted =
+                        activity.allowedTimeSlotIds != null,
+
+                    locationsRestricted =
+                        activity.allowedLocationIds != null,
+
+                    requiredLocationCapacity =
+                        activity.requiredLocationCapacity,
+
+                    attributes = activity.attributes
+                )
+
+                activity.allowedTimeSlotIds?.forEach { timeSlotId ->
+
+                    val timeSlotEntity = requireNotNull(
+                        timeSlotsById[timeSlotId]
+                    ) {
+                        "Activity '${activity.id}' references unknown time slot '$timeSlotId'"
+                    }
+
+                    activityEntity.allowedTimeSlotLinks.add(
+                        ActivityAllowedTimeSlotEntity(
+                            activity = activityEntity,
+                            timeSlot = timeSlotEntity,
+                            planningProblemId = problemEntity.id
+                        )
+                    )
+                }
+
+                activity.allowedLocationIds?.forEach { locationId ->
+
+                    val locationEntity = requireNotNull(
+                        locationsById[locationId]
+                    ) {
+                        "Activity '${activity.id}' references unknown location '$locationId'"
+                    }
+
+                    activityEntity.allowedLocationLinks.add(
+                        ActivityAllowedLocationEntity(
+                            activity = activityEntity,
+                            location = locationEntity,
+                            planningProblemId = problemEntity.id
+                        )
+                    )
+                }
+
+                activityEntity
+            }
+
+        val activitiesById =
+            activityEntities.associateBy { it.id }
+
+        val requirementEntities =
+            problem.activities.flatMap { activity ->
+
+                val activityEntity = requireNotNull(
+                    activitiesById[activity.id]
+                )
+
+                activity.resourceRequirements.mapIndexed {
+                        index, requirement ->
+
+                    val requirementEntity =
+                        ResourceRequirementEntity(
+                            id = requirement.id,
+                            planningProblemId = problemEntity.id,
+                            activity = activityEntity,
+
+                            resourceType = requireNotNull(
+                                resourceTypesById[
+                                    requirement.resourceTypeId
+                                ]
+                            ) {
+                                "Requirement '${requirement.id}' references unknown resource type '${requirement.resourceTypeId}'"
+                            },
+
+                            position = index,
+                            quantity = requirement.quantity,
+
+                            candidateResourcesRestricted =
+                                requirement.candidateResourceIds != null
+                        )
+
+                    requirement.candidateResourceIds
+                        ?.forEach { resourceId ->
+
+                            val resourceEntity = requireNotNull(
+                                resourcesById[resourceId]
+                            ) {
+                                "Requirement '${requirement.id}' references unknown resource '$resourceId'"
+                            }
+
+                            requirementEntity.candidateResourceLinks.add(
+                                RequirementCandidateResourceEntity(
+                                    requirement = requirementEntity,
+                                    resource = resourceEntity,
+                                    planningProblemId = problemEntity.id
+                                )
+                            )
+                        }
+
+                    requirementEntity
+                }
+            }
+
+        val constraintEntities =
+            problem.constraints.mapIndexed { index, constraint ->
+                constraintMapper.toPersistence(
+                    constraint = constraint,
+                    planningProblem = problemEntity,
+                    position = index
+                )
+            }
 
         return PlanningProblemPersistenceData(
             problem = problemEntity,
@@ -212,13 +281,18 @@ class PlanningProblemPersistenceMapper (private val constraintMapper: Constraint
                         .map { requirement ->
                             ResourceRequirement(
                                 id = requirement.id,
-                                resourceTypeId = requirement.resourceType.id,
+                                resourceTypeId =
+                                    requirement.resourceType.id,
+
                                 quantity = requirement.quantity,
 
                                 candidateResourceIds =
-                                    if (requirement.candidateResourcesRestricted) {
-                                        requirement.candidateResources
-                                            .map { it.id }
+                                    if (
+                                        requirement
+                                            .candidateResourcesRestricted
+                                    ) {
+                                        requirement.candidateResourceLinks
+                                            .map { it.resource.id }
                                             .toSet()
                                     } else {
                                         null
@@ -228,8 +302,8 @@ class PlanningProblemPersistenceMapper (private val constraintMapper: Constraint
 
                 allowedTimeSlotIds =
                     if (activity.timeSlotsRestricted) {
-                        activity.allowedTimeSlots
-                            .map { it.id }
+                        activity.allowedTimeSlotLinks
+                            .map { it.timeSlot.id }
                             .toSet()
                     } else {
                         null
@@ -237,8 +311,8 @@ class PlanningProblemPersistenceMapper (private val constraintMapper: Constraint
 
                 allowedLocationIds =
                     if (activity.locationsRestricted) {
-                        activity.allowedLocations
-                            .map { it.id }
+                        activity.allowedLocationLinks
+                            .map { it.location.id }
                             .toSet()
                     } else {
                         null

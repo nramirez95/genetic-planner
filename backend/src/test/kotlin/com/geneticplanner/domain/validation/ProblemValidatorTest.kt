@@ -8,6 +8,7 @@ import com.geneticplanner.domain.Resource
 import com.geneticplanner.domain.ResourceRequirement
 import com.geneticplanner.domain.ResourceType
 import com.geneticplanner.domain.TimeSlot
+import com.geneticplanner.domain.constraint.hard.NoOverlapConstraint
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -52,6 +53,120 @@ class ProblemValidatorTest {
                         it.entityId == "teacher-1"
             }
         )
+    }
+
+    @Test
+    fun `duplicate constraint IDs are detected`() {
+        val original = validProblem()
+
+        val problem = original.copy(
+            constraints = listOf(
+                NoOverlapConstraint(
+                    id = "constraint-1",
+                    name = "No overlap 1",
+                    weight = 1000.0,
+                    timeSlots = original.timeSlots
+                ),
+                NoOverlapConstraint(
+                    id = "constraint-1",
+                    name = "No overlap 2",
+                    weight = 1000.0,
+                    timeSlots = original.timeSlots
+                )
+            )
+        )
+
+        val result = validator.validate(problem)
+
+        assertFalse(result.isValid)
+        assertTrue(
+            result.errors.any {
+                it.code == ValidationErrorCode.DUPLICATE_ID &&
+                        it.entityType == "Constraint" &&
+                        it.entityId == "constraint-1" &&
+                        it.field == "id"
+            }
+        )
+    }
+
+    @Test
+    fun `constraints of the same type with different IDs are valid`() {
+        val original = validProblem()
+
+        val problem = original.copy(
+            constraints = listOf(
+                NoOverlapConstraint(
+                    id = "constraint-1",
+                    name = "No overlap 1",
+                    weight = 1000.0,
+                    timeSlots = original.timeSlots
+                ),
+                NoOverlapConstraint(
+                    id = "constraint-2",
+                    name = "No overlap 2",
+                    weight = 2000.0,
+                    timeSlots = original.timeSlots
+                )
+            )
+        )
+
+        val result = validator.validate(problem)
+
+        assertTrue(result.isValid)
+        assertTrue(result.errors.isEmpty())
+    }
+
+    @Test
+    fun `duplicate requirement IDs within the same activity are detected`() {
+        val original = validProblem()
+        val activity = original.activities.first()
+        val requirement = activity.resourceRequirements.first()
+
+        val problem = original.copy(
+            activities = listOf(
+                activity.copy(
+                    resourceRequirements = listOf(
+                        requirement,
+                        requirement.copy()
+                    )
+                )
+            )
+        )
+
+        val result = validator.validate(problem)
+
+        assertFalse(result.isValid)
+        assertTrue(
+            result.errors.any {
+                it.code == ValidationErrorCode.DUPLICATE_ID &&
+                        it.entityType == "ResourceRequirement" &&
+                        it.entityId == "teacher-requirement" &&
+                        it.field == "id"
+            }
+        )
+    }
+
+    @Test
+    fun `requirement IDs can be shared across different activities`() {
+        val original = validProblem()
+        val activity = original.activities.first()
+
+        val problem = original.copy(
+            activities = listOf(
+                activity,
+                activity.copy(
+                    id = "math-session-2",
+                    name = "Mathematics 1A - Session 2",
+                    resourceRequirements =
+                        activity.resourceRequirements.map { it.copy() }
+                )
+            )
+        )
+
+        val result = validator.validate(problem)
+
+        assertTrue(result.isValid)
+        assertTrue(result.errors.isEmpty())
     }
 
     @Test

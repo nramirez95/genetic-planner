@@ -28,6 +28,7 @@ class PlanningProblemJpaAdapterTest {
     @AfterEach
     fun cleanUp() {
         persistencePort.deleteById("problem-1")
+        persistencePort.deleteById("problem-2")
     }
 
     @Test
@@ -310,7 +311,121 @@ class PlanningProblemJpaAdapterTest {
         assertEquals(1, balanced.allowedDifference)
     }
 
-    private fun createPlanningProblem(): PlanningProblem {
+    @Test
+    fun `should persist multiple planning problems with shared domain identifiers`() {
+        val first = createPlanningProblem("problem-1")
+
+        val second = createPlanningProblem("problem-2").copy(
+            name = "Second academic planning"
+        )
+
+        persistencePort.save(first)
+        persistencePort.save(second)
+
+        val loadedFirst = persistencePort.findById(first.id)
+        val loadedSecond = persistencePort.findById(second.id)
+
+        assertNotNull(loadedFirst)
+        assertNotNull(loadedSecond)
+
+        loadedFirst!!
+        loadedSecond!!
+
+        assertEquals(first.id, loadedFirst.id)
+        assertEquals(first.name, loadedFirst.name)
+
+        assertEquals(second.id, loadedSecond.id)
+        assertEquals(second.name, loadedSecond.name)
+
+        assertEquals(
+            first.resourceTypes,
+            loadedFirst.resourceTypes
+        )
+        assertEquals(
+            second.resourceTypes,
+            loadedSecond.resourceTypes
+        )
+
+        assertEquals(first.resources, loadedFirst.resources)
+        assertEquals(second.resources, loadedSecond.resources)
+
+        assertEquals(first.activities, loadedFirst.activities)
+        assertEquals(second.activities, loadedSecond.activities)
+
+        assertEquals(first.timeSlots, loadedFirst.timeSlots)
+        assertEquals(second.timeSlots, loadedSecond.timeSlots)
+
+        assertEquals(first.locations, loadedFirst.locations)
+        assertEquals(second.locations, loadedSecond.locations)
+    }
+
+    @Test
+    fun `should allow shared requirement identifiers across activities`() {
+        val base = createPlanningProblem()
+
+        val firstActivity = base.activities.single()
+
+        val secondActivity = firstActivity.copy(
+            id = "activity-2",
+            name = "Database Systems"
+        )
+
+        val problem = base.copy(
+            activities = listOf(
+                firstActivity,
+                secondActivity
+            )
+        )
+
+        persistencePort.save(problem)
+
+        val loaded = persistencePort.findById(problem.id)
+
+        assertNotNull(loaded)
+        loaded!!
+
+        assertEquals(2, loaded.activities.size)
+
+        val activitiesById = loaded.activities.associateBy {
+            it.id
+        }
+
+        assertEquals(
+            firstActivity.resourceRequirements,
+            activitiesById
+                .getValue("activity-1")
+                .resourceRequirements
+        )
+
+        assertEquals(
+            secondActivity.resourceRequirements,
+            activitiesById
+                .getValue("activity-2")
+                .resourceRequirements
+        )
+
+        assertEquals(
+            "requirement-1",
+            activitiesById
+                .getValue("activity-1")
+                .resourceRequirements
+                .single()
+                .id
+        )
+
+        assertEquals(
+            "requirement-1",
+            activitiesById
+                .getValue("activity-2")
+                .resourceRequirements
+                .single()
+                .id
+        )
+    }
+
+    private fun createPlanningProblem(
+        id: String = "problem-1"
+    ): PlanningProblem {
         val resourceType = ResourceType(
             id = "teacher",
             name = "Teacher"
@@ -363,7 +478,7 @@ class PlanningProblemJpaAdapterTest {
         )
 
         return PlanningProblem(
-            id = "problem-1",
+            id = id,
             name = "Academic planning",
             templateType = "ACADEMIC",
             planningHorizon = PlanningHorizon(

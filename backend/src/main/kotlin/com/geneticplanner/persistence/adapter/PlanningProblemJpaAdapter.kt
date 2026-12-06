@@ -14,6 +14,7 @@ import com.geneticplanner.persistence.repository.TimeSlotJpaRepository
 import jakarta.persistence.EntityManager
 import org.springframework.stereotype.Component
 import org.springframework.transaction.annotation.Transactional
+import com.geneticplanner.persistence.entity.PlanningProblemEntity
 
 @Component
 class PlanningProblemJpaAdapter(
@@ -42,7 +43,7 @@ class PlanningProblemJpaAdapter(
 
         if (exists) {
             val existing = entityManager.find(
-                com.geneticplanner.persistence.entity.PlanningProblemEntity::class.java,
+                PlanningProblemEntity::class.java,
                 problem.id
             )
 
@@ -109,7 +110,7 @@ class PlanningProblemJpaAdapter(
     }
 
     private fun loadAggregate(
-        problem: com.geneticplanner.persistence.entity.PlanningProblemEntity
+        problem: PlanningProblemEntity
     ): PlanningProblem {
         val problemId = problem.id
 
@@ -127,7 +128,7 @@ class PlanningProblemJpaAdapter(
                 activityRepository.findAllByPlanningProblemId(problemId),
             requirements =
                 resourceRequirementRepository
-                    .findAllByActivityPlanningProblemId(problemId),
+                    .findAllByPlanningProblemId(problemId),
             constraints =
                 planningConstraintRepository
                     .findAllByPlanningProblemId(problemId)
@@ -136,7 +137,7 @@ class PlanningProblemJpaAdapter(
 
     private fun deleteChildren(problemId: String) {
         resourceRequirementRepository
-            .deleteAllByActivityPlanningProblemId(problemId)
+            .deleteAllByPlanningProblemId(problemId)
 
         entityManager.flush()
 

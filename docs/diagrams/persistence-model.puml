@@ -1,0 +1,212 @@
+@startuml GeneticPlannerPersistenceModel
+
+title Genetic Planner - Persistence Model
+
+hide circle
+skinparam linetype ortho
+skinparam shadowing false
+skinparam roundcorner 8
+
+entity "planning_problem" as PP {
+    * id : VARCHAR <<PK>>
+    --
+    name : VARCHAR
+    template_type : VARCHAR
+    planning_horizon_start : TIMESTAMP
+    planning_horizon_end : TIMESTAMP
+}
+
+entity "resource_type" as RT {
+    * persistence_id : UUID <<PK>>
+    --
+    * planning_problem_id : VARCHAR <<FK>>
+    * id : VARCHAR
+    * name : VARCHAR
+    * position : INTEGER
+}
+
+entity "resource" as R {
+    * persistence_id : UUID <<PK>>
+    --
+    * planning_problem_id : VARCHAR <<FK>>
+    * type_persistence_id : UUID <<FK>>
+    * id : VARCHAR
+    * name : VARCHAR
+    * position : INTEGER
+    attributes : JSONB
+}
+
+entity "activity" as A {
+    * persistence_id : UUID <<PK>>
+    --
+    * planning_problem_id : VARCHAR <<FK>>
+    * id : VARCHAR
+    * name : VARCHAR
+    * position : INTEGER
+    type : VARCHAR
+    time_slots_restricted : BOOLEAN
+    locations_restricted : BOOLEAN
+    required_location_capacity : INTEGER
+    attributes : JSONB
+}
+
+entity "resource_requirement" as RR {
+    * persistence_id : UUID <<PK>>
+    --
+    * planning_problem_id : VARCHAR
+    * activity_persistence_id : UUID <<FK>>
+    * resource_type_persistence_id : UUID <<FK>>
+    * id : VARCHAR
+    * quantity : INTEGER
+    * position : INTEGER
+    candidate_resources_restricted : BOOLEAN
+}
+
+entity "time_slot" as TS {
+    * persistence_id : UUID <<PK>>
+    --
+    * planning_problem_id : VARCHAR <<FK>>
+    * id : VARCHAR
+    * position : INTEGER
+    * start_time : TIMESTAMP
+    * end_time : TIMESTAMP
+    label : VARCHAR
+}
+
+entity "location" as L {
+    * persistence_id : UUID <<PK>>
+    --
+    * planning_problem_id : VARCHAR <<FK>>
+    * id : VARCHAR
+    * name : VARCHAR
+    * position : INTEGER
+    type : VARCHAR
+    capacity : INTEGER
+    attributes : JSONB
+}
+
+entity "planning_constraint" as PC {
+    * persistence_id : UUID <<PK>>
+    --
+    * planning_problem_id : VARCHAR <<FK>>
+    * id : VARCHAR
+    * position : INTEGER
+    * constraint_key : VARCHAR
+    * constraint_type : VARCHAR
+    * name : VARCHAR
+    * weight : DOUBLE
+    configuration : JSONB
+}
+
+entity "activity_allowed_time_slot" as ATS {
+    * activity_persistence_id : UUID <<PK, FK>>
+    * time_slot_persistence_id : UUID <<PK, FK>>
+    --
+    * planning_problem_id : VARCHAR
+}
+
+entity "activity_allowed_location" as AL {
+    * activity_persistence_id : UUID <<PK, FK>>
+    * location_persistence_id : UUID <<PK, FK>>
+    --
+    * planning_problem_id : VARCHAR
+}
+
+entity "requirement_candidate_resource" as RCR {
+    * requirement_persistence_id : UUID <<PK, FK>>
+    * resource_persistence_id : UUID <<PK, FK>>
+    --
+    * planning_problem_id : VARCHAR
+}
+
+entity "optimization_configuration" as OC {
+    * planning_problem_id : VARCHAR <<PK, FK>>
+    --
+    population_size : INTEGER
+    generation_limit : INTEGER
+    mutation_probability : DOUBLE
+    crossover_probability : DOUBLE
+    elite_count : INTEGER
+    random_seed : BIGINT
+}
+
+entity "optimization_result" as OR {
+    * planning_problem_id : VARCHAR <<PK, FK>>
+    --
+    fitness : DOUBLE
+    feasible : BOOLEAN
+    hard_penalty : DOUBLE
+    soft_penalty : DOUBLE
+    generations_executed : BIGINT
+    execution_time_millis : BIGINT
+    random_seed : BIGINT
+    assignments : JSONB
+    constraint_results : JSONB
+}
+
+PP ||--o{ RT
+PP ||--o{ R
+PP ||--o{ A
+PP ||--o{ TS
+PP ||--o{ L
+PP ||--o{ PC
+
+PP ||--o| OC
+PP ||--o| OR
+
+RT ||--o{ R : type
+RT ||--o{ RR : required type
+A ||--o{ RR : requirements
+
+A ||--o{ ATS
+TS ||--o{ ATS
+
+A ||--o{ AL
+L ||--o{ AL
+
+RR ||--o{ RCR
+R ||--o{ RCR
+
+note as IdentityRules
+    Technical identity:
+    UUID persistence_id
+
+    Domain identity:
+    UNIQUE(planning_problem_id, id)
+
+    Requirement identity:
+    UNIQUE(activity_persistence_id, id)
+
+    Technical identifiers are not
+    exposed outside persistence.
+end note
+
+note as ContextRules
+    Contextual foreign keys include
+    planning_problem_id.
+
+    Relationships cannot cross
+    planning aggregate boundaries.
+end note
+
+note as OrderingRules
+    Ordered domain collections
+    persist their position.
+
+    Positions are unique within
+    the owning context.
+
+    Association sets are unordered.
+end note
+
+note bottom of OR
+    JSONB structures preserve
+    domain identifiers.
+end note
+
+note bottom of PC
+    Constraint configuration
+    preserves domain identifiers.
+end note
+
+@enduml

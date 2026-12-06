@@ -1,20 +1,14 @@
 package com.geneticplanner.persistence.entity
 
-import jakarta.persistence.Column
-import jakarta.persistence.Entity
-import jakarta.persistence.FetchType
-import jakarta.persistence.Id
-import jakarta.persistence.JoinColumn
-import jakarta.persistence.ManyToOne
-import jakarta.persistence.Table
+import jakarta.persistence.*
 import org.hibernate.annotations.JdbcTypeCode
 import org.hibernate.type.SqlTypes
+import java.util.UUID
 
 @Entity
 @Table(name = "location")
 class LocationEntity(
 
-    @Id
     @Column(name = "id", nullable = false, length = 255)
     var id: String,
 
@@ -25,6 +19,9 @@ class LocationEntity(
     @Column(name = "name", nullable = false, length = 255)
     var name: String,
 
+    @Column(name = "position", nullable = false)
+    var position: Int,
+
     @Column(name = "type", length = 100)
     var type: String? = null,
 
@@ -32,6 +29,21 @@ class LocationEntity(
     var capacity: Int? = null,
 
     @JdbcTypeCode(SqlTypes.JSON)
-    @Column(name = "attributes", nullable = false, columnDefinition = "jsonb")
+    @Column(
+        name = "attributes",
+        nullable = false,
+        columnDefinition = "jsonb"
+    )
     var attributes: Map<String, String> = emptyMap()
-)
+
+) {
+
+    @Id
+    @Column(
+        name = "persistence_id",
+        nullable = false,
+        updatable = false
+    )
+    var persistenceId: UUID = UUID.randomUUID()
+        protected set
+}

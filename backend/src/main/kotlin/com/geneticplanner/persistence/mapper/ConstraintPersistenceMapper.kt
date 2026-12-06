@@ -23,7 +23,8 @@ class ConstraintPersistenceMapper {
 
     fun toPersistence(
         constraint: Constraint,
-        planningProblem: PlanningProblemEntity
+        planningProblem: PlanningProblemEntity,
+        position: Int
     ): PlanningConstraintEntity =
         PlanningConstraintEntity(
             id = constraint.id,
@@ -32,6 +33,7 @@ class ConstraintPersistenceMapper {
             constraintType = constraint.type.toPersistenceType(),
             name = constraint.name,
             weight = constraint.weight,
+            position = position,
             configuration = configuration(constraint)
         )
 

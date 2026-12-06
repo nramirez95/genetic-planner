@@ -1,22 +1,14 @@
 package com.geneticplanner.persistence.entity
 
-import jakarta.persistence.Column
-import jakarta.persistence.Entity
-import jakarta.persistence.EnumType
-import jakarta.persistence.Enumerated
-import jakarta.persistence.FetchType
-import jakarta.persistence.Id
-import jakarta.persistence.JoinColumn
-import jakarta.persistence.ManyToOne
-import jakarta.persistence.Table
+import jakarta.persistence.*
 import org.hibernate.annotations.JdbcTypeCode
 import org.hibernate.type.SqlTypes
+import java.util.UUID
 
 @Entity
 @Table(name = "planning_constraint")
 class PlanningConstraintEntity(
 
-    @Id
     @Column(name = "id", nullable = false, length = 255)
     var id: String,
 
@@ -24,11 +16,19 @@ class PlanningConstraintEntity(
     @JoinColumn(name = "planning_problem_id", nullable = false)
     var planningProblem: PlanningProblemEntity,
 
-    @Column(name = "constraint_key", nullable = false, length = 100)
+    @Column(
+        name = "constraint_key",
+        nullable = false,
+        length = 100
+    )
     var constraintKey: String,
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "constraint_type", nullable = false, length = 20)
+    @Column(
+        name = "constraint_type",
+        nullable = false,
+        length = 20
+    )
     var constraintType: PersistenceConstraintType,
 
     @Column(name = "name", nullable = false, length = 255)
@@ -37,10 +37,28 @@ class PlanningConstraintEntity(
     @Column(name = "weight", nullable = false)
     var weight: Double,
 
+    @Column(name = "position", nullable = false)
+    var position: Int,
+
     @JdbcTypeCode(SqlTypes.JSON)
-    @Column(name = "configuration", nullable = false, columnDefinition = "jsonb")
+    @Column(
+        name = "configuration",
+        nullable = false,
+        columnDefinition = "jsonb"
+    )
     var configuration: Map<String, Any?> = emptyMap()
-)
+
+) {
+
+    @Id
+    @Column(
+        name = "persistence_id",
+        nullable = false,
+        updatable = false
+    )
+    var persistenceId: UUID = UUID.randomUUID()
+        protected set
+}
 
 enum class PersistenceConstraintType {
     HARD,
