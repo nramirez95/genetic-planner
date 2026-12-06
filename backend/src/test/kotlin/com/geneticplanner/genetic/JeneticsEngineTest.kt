@@ -20,6 +20,11 @@ import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.time.LocalDateTime
+import com.geneticplanner.domain.candidate.AssignmentCandidateGenerator
+import com.geneticplanner.genetic.codec.ScheduleGenotypeCodec
+import io.jenetics.Genotype
+import io.jenetics.IntegerChromosome
+import io.jenetics.IntegerGene
 
 class JeneticsEngineTest {
 
@@ -338,6 +343,107 @@ class JeneticsEngineTest {
                         it.violations > 0
             }
         )
+    }
+
+    @Test
+    fun `finds feasible schedule when shared resource can use different periods`() {
+        val problem = createAvoidableHardViolationProblem()
+
+        val result = engine.optimize(
+            problem = problem,
+            config = GeneticAlgorithmPreset.FAST
+                .toConfig()
+                .copy(randomSeed = 42L)
+        )
+
+        assertEquals(2, result.schedule.assignments.size)
+        assertTrue(result.feasible)
+        assertEquals(0.0, result.hardPenalty)
+        assertEquals(0.0, result.softPenalty)
+        assertEquals(0.0, result.fitness)
+
+        assertEquals(
+            setOf("slot-1", "slot-2"),
+            result.schedule.assignments
+                .map { it.timeSlotId }
+                .toSet()
+        )
+    }
+
+    @Test
+    fun `can select last assignment candidate when it is optimal`() {
+        val originalProblem = createPreferredTimeSlotProblem()
+
+        val problem = originalProblem.copy(
+            timeSlots = originalProblem.timeSlots.reversed()
+        )
+
+        val result = engine.optimize(
+            problem = problem,
+            config = controlledSearchConfig()
+                .copy(randomSeed = 42L)
+        )
+
+        assertTrue(result.feasible)
+        assertEquals(0.0, result.fitness)
+
+        assertEquals(
+            "slot-preferred",
+            result.schedule.assignments.single().timeSlotId
+        )
+    }
+
+    @Test
+    fun `evaluates all combinations of two activities and two periods correctly`() {
+        val problem = createAvoidableHardViolationProblem()
+
+        val candidateResult =
+            AssignmentCandidateGenerator().generate(problem)
+
+        assertEquals(
+            listOf(2, 2),
+            candidateResult.candidatesByActivity.map {
+                it.options.size
+            }
+        )
+
+        val codec = ScheduleGenotypeCodec(
+            planningProblemId = problem.id,
+            candidateGenerationResult = candidateResult
+        )
+
+        val evaluator = ConstraintEvaluator(problem.constraints)
+
+        for (firstIndex in 0..1) {
+            for (secondIndex in 0..1) {
+                val genotype = Genotype.of(
+                    IntegerChromosome.of(
+                        IntegerGene.of(firstIndex, 0, 2)
+                    ),
+                    IntegerChromosome.of(
+                        IntegerGene.of(secondIndex, 0, 2)
+                    )
+                )
+
+                val schedule = codec.decode(genotype)
+                val evaluation = evaluator.evaluate(schedule)
+
+                val expectedFitness =
+                    if (firstIndex == secondIndex) 1000.0
+                    else 0.0
+
+                assertEquals(
+                    expectedFitness,
+                    evaluation.fitness,
+                    "Unexpected fitness for [$firstIndex, $secondIndex]"
+                )
+
+                assertEquals(
+                    firstIndex != secondIndex,
+                    evaluation.feasible
+                )
+            }
+        }
     }
 
     /*
@@ -867,6 +973,43 @@ class JeneticsEngineTest {
             timeSlots = listOf(slot),
             constraints = listOf(
                 noOverlapConstraint
+            )
+        )
+    }
+
+    private fun createAvoidableHardViolationProblem(): PlanningProblem {
+        val originalProblem =
+            createUnavoidableHardViolationProblem()
+
+        val slots = listOf(
+            timeSlot(
+                id = "slot-1",
+                startHour = 9,
+                endHour = 10
+            ),
+            timeSlot(
+                id = "slot-2",
+                startHour = 10,
+                endHour = 11
+            )
+        )
+
+        return originalProblem.copy(
+            id = "avoidable-hard-violation-problem",
+            name = "Avoidable hard violation problem",
+            activities = originalProblem.activities.map { activity ->
+                activity.copy(
+                    allowedTimeSlotIds = null
+                )
+            },
+            timeSlots = slots,
+            constraints = listOf(
+                NoOverlapConstraint(
+                    id = "no-overlap",
+                    name = "No resource overlap",
+                    weight = 1000.0,
+                    timeSlots = slots
+                )
             )
         )
     }

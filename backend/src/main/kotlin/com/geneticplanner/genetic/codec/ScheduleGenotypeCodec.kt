@@ -34,21 +34,13 @@ class ScheduleGenotypeCodec(
                 val optionCount =
                     activityCandidates.options.size
 
-                if (optionCount == 1) {
-                    IntegerChromosome.of(
-                        IntegerGene.of(
-                            0,
-                            0,
-                            1
-                        )
-                    )
-                } else {
-                    IntegerChromosome.of(
-                        0,
-                        optionCount - 1,
-                        1
-                    )
-                }
+                // Jenetics uses an exclusive upper bound.
+                // Valid candidate indexes are 0 to optionCount - 1.
+                IntegerChromosome.of(
+                    0,
+                    optionCount,
+                    1
+                )
             }
 
         return Genotype.of(chromosomes)

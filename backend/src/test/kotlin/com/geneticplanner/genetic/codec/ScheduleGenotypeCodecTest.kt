@@ -442,6 +442,66 @@ class ScheduleGenotypeCodecTest {
         }
     }
 
+    @Test
+    fun `generated chromosomes include the complete candidate domain`() {
+        val genotype = codec().createGenotype()
+        val expectedOptionCounts = listOf(3, 5, 2)
+
+        expectedOptionCounts.forEachIndexed { index, optionCount ->
+            val gene = genotype.get(index).gene()
+
+            assertEquals(0, gene.min())
+            assertEquals(optionCount, gene.max())
+        }
+    }
+
+    @Test
+    fun `last assignment option is valid in generated chromosome domain`() {
+        val genotype = codec().createGenotype()
+        val expectedOptionCounts = listOf(3, 5, 2)
+
+        expectedOptionCounts.forEachIndexed { index, optionCount ->
+            val generatedGene = genotype.get(index).gene()
+
+            val lastCandidateGene = IntegerGene.of(
+                optionCount - 1,
+                generatedGene.min(),
+                generatedGene.max()
+            )
+
+            assertTrue(
+                lastCandidateGene.isValid(),
+                "Last candidate must be valid for chromosome $index"
+            )
+        }
+    }
+
+    @Test
+    fun `created and encoded genotypes use identical candidate domains`() {
+        val codec = codec()
+
+        val createdGenotype = codec.createGenotype()
+
+        val schedule = Schedule(
+            planningProblemId = "problem-1",
+            assignments = listOf(
+                assignmentFrom(optionA(2)),
+                assignmentFrom(optionB(4)),
+                assignmentFrom(optionC(1))
+            )
+        )
+
+        val encodedGenotype = codec.encode(schedule)
+
+        repeat(createdGenotype.length()) { index ->
+            val createdGene = createdGenotype.get(index).gene()
+            val encodedGene = encodedGenotype.get(index).gene()
+
+            assertEquals(createdGene.min(), encodedGene.min())
+            assertEquals(createdGene.max(), encodedGene.max())
+        }
+    }
+
     /*
      * Test fixtures
      */
