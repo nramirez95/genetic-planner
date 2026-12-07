@@ -27,9 +27,7 @@ export const generationApi = {
         return response.data;
     },
 
-    async generateInitial(
-        planningId: string,
-    ): Promise<void> {
+    async generateInitial(planningId: string): Promise<void> {
         await apiClient.post(
             `${BASE_PATH}/${encodeURIComponent(planningId)}/generate-initial`,
             undefined,
@@ -42,32 +40,12 @@ export const generationApi = {
     async getStatus(
         planningId: string,
     ): Promise<GenerationStatusResponse> {
-        const response =
-            await apiClient.get<GenerationStatusResponse>(
-                `${BASE_PATH}/${encodeURIComponent(planningId)}/generation-status`,
-                {
-                    timeout: REQUEST_TIMEOUTS.GENERATION_STATUS,
-                },
-            );
-
-        return response.data;
-    },
-
-    async generateInitial(
-        planningId: string,
-    ): Promise<void> {
-        await apiClient.post(
-            `${BASE_PATH}/${encodeURIComponent(planningId)}/generate-initial`,
+        const response = await apiClient.get<GenerationStatusResponse>(
+            `${BASE_PATH}/${encodeURIComponent(planningId)}/generation-status`,
+            {
+                timeout: REQUEST_TIMEOUTS.GENERATION_STATUS,
+            },
         );
-    },
-
-    async getStatus(
-        planningId: string,
-    ): Promise<GenerationStatusResponse> {
-        const response =
-            await apiClient.get<GenerationStatusResponse>(
-                `${BASE_PATH}/${encodeURIComponent(planningId)}/generation-status`,
-            );
 
         return response.data;
     },
