@@ -60,6 +60,7 @@ export default function TeachingPeriodEditor({
            }: TeachingPeriodEditorProps) {
     const {
         control,
+        clearErrors,
         formState: { errors },
     } = useFormContext<AcademicWizardValues>();
 
@@ -70,6 +71,10 @@ export default function TeachingPeriodEditor({
 
     const periods =
         useWatch({ control, name: 'teachingPeriods' }) ?? EMPTY_PERIODS;
+
+    const collectionError =
+        errors.teachingPeriods?.root?.message ??
+        errors.teachingPeriods?.message;
 
     const horizonStart =
         useWatch({ control, name: 'horizonStart' }) ?? '';
@@ -155,6 +160,10 @@ export default function TeachingPeriodEditor({
     function handleSave(period: TeachingPeriod) {
         if (editingIndex === null) {
             append(period);
+
+            if (periods.length === 0) {
+                clearErrors('teachingPeriods');
+            }
         } else {
             update(editingIndex, period);
         }
@@ -220,6 +229,12 @@ export default function TeachingPeriodEditor({
                     },
                 }}
             />
+
+            {collectionError && (
+                <Alert severity="error">
+                    {collectionError}
+                </Alert>
+            )}
 
             {invalidPeriodIndex !== null && (
                 <Alert severity="error">
@@ -363,6 +378,11 @@ export default function TeachingPeriodEditor({
                 horizonEnd={horizonEnd}
                 onGenerate={(newPeriods) => {
                     append(newPeriods);
+
+                    if (periods.length === 0 && newPeriods.length > 0) {
+                        clearErrors('teachingPeriods');
+                    }
+
                     setSearch('');
                     setPage(0);
                 }}

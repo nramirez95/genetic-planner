@@ -10,6 +10,7 @@ class ProblemValidator {
         validateUniqueIds(problem, errors)
         validatePlanningHorizon(problem, errors)
         validateTimeSlots(problem, errors)
+        validateActivities(problem, errors)
         validateResourceTypeReferences(problem, errors)
         validateRequirements(problem, errors)
         validateActivityTimeSlots(problem, errors)
@@ -131,6 +132,21 @@ class ProblemValidator {
         }
     }
 
+    private fun validateActivities(
+        problem: PlanningProblem,
+        errors: MutableList<ValidationError>
+    ) {
+        if (problem.activities.isEmpty()) {
+            errors += ValidationError(
+                code = ValidationErrorCode.NO_ACTIVITIES,
+                message = "The planning problem must contain at least one activity.",
+                entityType = "PlanningProblem",
+                entityId = problem.id,
+                field = "activities"
+            )
+        }
+    }
+
     private fun validateResourceTypeReferences(
         problem: PlanningProblem,
         errors: MutableList<ValidationError>
@@ -170,16 +186,26 @@ class ProblemValidator {
                     )
                 }
 
-                if (
-                    requirement.candidateResourceIds != null &&
-                    requirement.candidateResourceIds.size < requirement.quantity
-                ) {
+                val availableCandidates = problem.resources
+                    .asSequence()
+                    .filter { resource ->
+                        resource.typeId == requirement.resourceTypeId &&
+                                (
+                                        requirement.candidateResourceIds == null ||
+                                                resource.id in requirement.candidateResourceIds
+                                        )
+                    }
+                    .map { it.id }
+                    .distinct()
+                    .count()
+
+                if (availableCandidates < requirement.quantity) {
                     errors += ValidationError(
                         code = ValidationErrorCode.INSUFFICIENT_CANDIDATE_RESOURCES,
                         message =
                             "Resource requirement '${requirement.id}' requires " +
                                     "${requirement.quantity} distinct resource(s), but only " +
-                                    "${requirement.candidateResourceIds.size} candidate(s) are available.",
+                                    "$availableCandidates valid candidate(s) are available.",
                         entityType = "ResourceRequirement",
                         entityId = requirement.id,
                         field = "candidateResourceIds"
@@ -273,6 +299,21 @@ class ProblemValidator {
                         field = "allowedLocationIds"
                     )
                 }
+            }
+
+            val allowedLocationIds = activity.allowedLocationIds
+
+            if (
+                allowedLocationIds != null &&
+                allowedLocationIds.none { it in locationIds }
+            ) {
+                errors += ValidationError(
+                    code = ValidationErrorCode.NO_POSSIBLE_LOCATION,
+                    message = "Activity '${activity.id}' has no possible location.",
+                    entityType = "Activity",
+                    entityId = activity.id,
+                    field = "allowedLocationIds"
+                )
             }
         }
     }

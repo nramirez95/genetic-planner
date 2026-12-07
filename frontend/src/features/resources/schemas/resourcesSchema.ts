@@ -44,4 +44,20 @@ export const resourcesSchema = z
                 message: 'Student group IDs must be unique.',
             });
         }
+
+        const teacherIds = new Set(
+            values.teachers.map((teacher) => teacher.id.trim()),
+        );
+
+        values.studentGroups.forEach((group, index) => {
+            const id = group.id.trim();
+
+            if (id && teacherIds.has(id)) {
+                context.addIssue({
+                    code: 'custom',
+                    path: ['studentGroups', index, 'id'],
+                    message: 'This ID is already used by a teacher.',
+                });
+            }
+        });
     });

@@ -1,38 +1,27 @@
-import {
-    useEffect,
-    useRef,
-    useState,
-} from 'react';
+import {useEffect, useRef, useState,} from 'react';
 
-import { useNavigate } from 'react-router';
-import { isAxiosError } from 'axios';
+import {useNavigate} from 'react-router';
 
-import {
-    useCreateAcademicPlanning,
-    useUpdateAcademicPlanning,
-} from '../../plannings/hooks/usePlannings';
+import {useCreateAcademicPlanning, useUpdateAcademicPlanning,} from '../../plannings/hooks/usePlannings';
 
-import { planningsApi } from '../../plannings/api/planningsApi';
+import type {AcademicPlanningRequest,} from '../../plannings/types/academicPlanning';
 
-import type {
-    AcademicPlanningRequest,
-} from '../../plannings/types/academicPlanning';
+import {resultsApi} from '../../results/api/resultsApi';
 
-import { resultsApi } from '../../results/api/resultsApi';
+import {useGenerateSchedule} from './useGenerateSchedule';
 
-import { useGenerateSchedule } from './useGenerateSchedule';
+import {toGenerationFailure,} from '../utils/generationErrors';
 
-import {
-    toGenerationFailure,
-} from '../utils/generationErrors';
+import type {GenerationFailure, GenerationPhase,} from '../types/generation';
+import {useQueryClient} from '@tanstack/react-query';
 
-import type {
-    GenerationFailure,
-    GenerationPhase,
-} from '../types/generation';
+import {generationApi} from '../api/generationApi';
+
+import {resultQueryKeys,} from '../../results/hooks/usePlanningResult';
 
 export function useScheduleGeneration() {
     const navigate = useNavigate();
+    const queryClient = useQueryClient();
 
     const createPlanning = useCreateAcademicPlanning();
     const updatePlanning = useUpdateAcademicPlanning();
@@ -92,29 +81,47 @@ export function useScheduleGeneration() {
         );
     }
 
+    function exitToDashboard() {
+        if (executionLock.current) {
+            return;
+        }
+
+        const confirmed = window.confirm(
+            'The server operation may still be running. ' +
+            'Leaving will discard the current wizard state. ' +
+            'Any successfully saved planning will remain available ' +
+            'from the dashboard. Do you want to continue?',
+        );
+
+        if (confirmed) {
+            navigate('/');
+        }
+    }
+
     async function start(
         request: AcademicPlanningRequest,
     ): Promise<void> {
         if (
             executionLock.current ||
-            failure?.outcomeUnknown
+            failure?.outcomeUnknown ||
+            failure?.status === 409
         ) {
             return;
         }
 
         executionLock.current = true;
 
-        const snapshot = structuredClone(request);
-        const serializedRequest = JSON.stringify(snapshot);
-
-        lastRequest.current = snapshot;
-
-        setFailure(null);
-
         let currentPhase: GenerationFailure['phase'] =
             'saving';
 
         try {
+            const snapshot = structuredClone(request);
+            const serializedRequest = JSON.stringify(snapshot);
+
+            lastRequest.current = snapshot;
+
+            setFailure(null);
+
             if (persistedRequest.current === null) {
                 setPhase('saving');
 
@@ -179,64 +186,87 @@ export function useScheduleGeneration() {
         setPhase('recovering');
 
         try {
-            if (failure.phase === 'generating') {
-                await resultsApi.getByPlanningId(
-                    request.id,
+            const { status } =
+                await generationApi.getStatus(request.id);
+
+            if (
+                status === 'RUNNING' ||
+                status === 'BUSY'
+            ) {
+                setFailure({
+                    ...failure,
+                    message:
+                        'A planning operation is still in progress. ' +
+                        'Please check the server status again.',
+                    outcomeUnknown: true,
+                });
+
+                setPhase('error');
+                return;
+            }
+
+            if (status === 'NOT_FOUND') {
+                persistedRequest.current = null;
+                persistenceUncertain.current = false;
+
+                setFailure(null);
+                setPhase('idle');
+                return;
+            }
+
+            if (failure.phase === 'saving') {
+                if (persistedRequest.current === null) {
+                    setFailure({
+                        ...failure,
+                        message:
+                            'A planning with this identifier already exists. ' +
+                            'Its configuration could not be verified. ' +
+                            'Open the dashboard to inspect the existing planning.',
+                        status: 409,
+                        outcomeUnknown: true,
+                    });
+
+                    setPhase('error');
+                    return;
+                }
+
+                persistenceUncertain.current = true;
+
+                setFailure(null);
+                setPhase('idle');
+                return;
+            }
+
+            if (status === 'COMPLETED') {
+                const result =
+                    await resultsApi.getByPlanningId(
+                        request.id,
+                    );
+
+                queryClient.setQueryData(
+                    resultQueryKeys.detail(request.id),
+                    result,
                 );
 
                 openResults(request.id);
                 return;
             }
 
-            await planningsApi.getById(request.id);
-
-            /*
-             * The planning exists, but its complete
-             * configuration has not been verified.
-             * Force an explicit update before generation.
-             */
-            persistedRequest.current =
-                JSON.stringify(request);
-
-            persistenceUncertain.current = true;
-
+            // NOT_STARTED: no active operation or stored result.
             setFailure(null);
             setPhase('idle');
 
-        } catch (error) {
-            if (
-                isAxiosError(error) &&
-                error.response?.status === 404
-            ) {
-                if (failure.phase === 'saving') {
-                    persistedRequest.current = null;
-                    persistenceUncertain.current = false;
+        } catch {
+            setFailure({
+                ...failure,
+                message:
+                    'The current server state could not be verified. ' +
+                    'Please check your connection and try again.',
+                outcomeUnknown: true,
+            });
 
-                    setFailure(null);
-                    setPhase('idle');
-                } else {
-                    setFailure({
-                        ...failure,
-                        message:
-                            'No result is available yet. ' +
-                            'The optimization may still be running. ' +
-                            'Check again before starting another generation.',
-                        outcomeUnknown: true,
-                    });
+            setPhase('error');
 
-                    setPhase('error');
-                }
-            } else {
-                setFailure({
-                    ...failure,
-                    message:
-                        'The current server state could not be verified. ' +
-                        'Please check your connection and try again.',
-                    outcomeUnknown: true,
-                });
-
-                setPhase('error');
-            }
         } finally {
             executionLock.current = false;
         }
@@ -245,7 +275,8 @@ export function useScheduleGeneration() {
     function returnToReview() {
         if (
             executionLock.current ||
-            failure?.outcomeUnknown
+            failure?.outcomeUnknown ||
+            failure?.status === 409
         ) {
             return;
         }
@@ -261,5 +292,6 @@ export function useScheduleGeneration() {
         start,
         recover,
         returnToReview,
+        exitToDashboard,
     };
 }

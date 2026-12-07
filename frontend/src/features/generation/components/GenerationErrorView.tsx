@@ -16,6 +16,7 @@ interface GenerationErrorViewProps {
     onRetry: () => void;
     onRecover: () => void;
     onReturnToReview: () => void;
+    onExit: () => void;
 }
 
 export default function GenerationErrorView({
@@ -23,6 +24,7 @@ export default function GenerationErrorView({
                                                 onRetry,
                                                 onRecover,
                                                 onReturnToReview,
+                                                onExit,
                                             }: GenerationErrorViewProps) {
     const requiresRecovery =
         failure.outcomeUnknown ||
@@ -83,6 +85,16 @@ export default function GenerationErrorView({
                         onClick={onReturnToReview}
                     >
                         Back to review
+                    </Button>
+                )}
+
+                {requiresRecovery && (
+                    <Button
+                        variant="outlined"
+                        color="inherit"
+                        onClick={onExit}
+                    >
+                        Exit to dashboard
                     </Button>
                 )}
 

@@ -13,7 +13,7 @@ export function useGenerateSchedule() {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: generationApi.generate,
+        mutationFn: generationApi.generateInitial,
 
         retry: false,
 

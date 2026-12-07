@@ -4,6 +4,7 @@ import com.geneticplanner.application.InvalidPlanningProblemException
 import com.geneticplanner.application.OptimizationResultNotFoundException
 import com.geneticplanner.application.PlanningAlreadyExistsException
 import com.geneticplanner.application.PlanningNotFoundException
+import com.geneticplanner.application.PlanningOperationConflictException
 import com.geneticplanner.application.ScheduleGenerationException
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
@@ -51,6 +52,16 @@ class ApiExceptionHandler {
             status = HttpStatus.CONFLICT,
             message = exception.message
                 ?: "Planning already exists."
+        )
+
+    @ExceptionHandler(PlanningOperationConflictException::class)
+    fun handlePlanningOperationConflict(
+        exception: PlanningOperationConflictException
+    ): ResponseEntity<ApiErrorResponse> =
+        error(
+            status = HttpStatus.CONFLICT,
+            message = exception.message
+                ?: "Another planning operation is in progress."
         )
 
     @ExceptionHandler(PlanningNotFoundException::class)

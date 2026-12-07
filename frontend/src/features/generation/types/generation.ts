@@ -38,3 +38,15 @@ export interface GenerationFailure {
     issues: PlanningValidationIssueResponse[];
     outcomeUnknown: boolean;
 }
+
+export type GenerationStatus =
+    | 'NOT_STARTED'
+    | 'RUNNING'
+    | 'BUSY'
+    | 'COMPLETED'
+    | 'NOT_FOUND';
+
+export interface GenerationStatusResponse {
+    planningId: string;
+    status: GenerationStatus;
+}

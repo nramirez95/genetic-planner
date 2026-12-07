@@ -1,5 +1,6 @@
 
 import {
+    Alert,
     Box,
     Button,
     Card,
@@ -134,7 +135,20 @@ function ReferenceSelect({
                             ))}
                         </Select>
 
-                        {error && <FormHelperText>{error}</FormHelperText>}
+                        {optional && field.value?.length === 0 && (
+                            <Button
+                                size="small"
+                                onClick={() => field.onChange(null)}
+                            >
+                                Allow any available option
+                            </Button>
+                        )}
+
+                        {(error || optional) && (
+                            <FormHelperText>
+                                {error ?? 'Leave empty to allow any available option.'}
+                            </FormHelperText>
+                        )}
                     </FormControl>
                 );
             }}
@@ -210,9 +224,15 @@ export default function ActivityEditor() {
             </Box>
 
             {fields.length === 0 && (
-                <Typography color="text.secondary">
-                    No lessons added yet. Select Add lesson to create one.
-                </Typography>
+                errors.lessons?.message ? (
+                    <Alert severity="error">
+                        {errors.lessons.message}
+                    </Alert>
+                ) : (
+                    <Typography color="text.secondary">
+                        No lessons added yet. Select Add lesson to create one.
+                    </Typography>
+                )
             )}
 
             {fields.map((item, index) => (
