@@ -354,26 +354,24 @@ documented in:
 
 ## 9. Single-Option Activities
 
-During implementation, a Jenetics edge case was identified for
-activities containing exactly one assignment option.
+Activities containing exactly one assignment option are represented
+using the same integer chromosome construction as activities with
+multiple options.
 
-Creating an integer chromosome using a random range whose lower and
-upper bounds were both zero caused Jenetics random generation to fail.
-
-The implementation therefore creates a fixed gene for this case.
+Jenetics uses an exclusive upper bound, so a chromosome with
+the range [0, 1) can only contain the allele zero.
 
 Conceptually:
 
-```text
-1 candidate option
-        ↓
-only valid allele = 0
-```
+    1 candidate option
+            |
+            v
+    only valid allele = 0
 
-Activities with multiple options continue to use their normal integer
-allele range.
+For N candidate options, the valid allele domain is [0, N).
 
-This keeps the representation consistent:
+This uniform representation ensures that all candidate options
+are reachable and avoids special-case chromosome construction.
 
 > Every activity still corresponds to exactly one genetic decision,
 > even when only one decision value is possible.
@@ -975,15 +973,16 @@ RandomRegistry with seeded Random
 direct synchronous executor
 ```
 
-### Single-option chromosome handling was added
+### Integer chromosome range handling was refined
 
-The original representation assumed normal integer allele ranges.
+The chromosome codec uses an exclusive upper bound equal to
+the number of candidate options.
 
-During implementation, activities with exactly one candidate exposed a
-Jenetics range-generation edge case.
+Single-option activities are represented by the range [0, 1),
+while multi-option activities use [0, N).
 
-The codec now handles these activities using a fixed allele with value
-zero.
+This provides a consistent representation without introducing
+special-case chromosome construction.
 
 ### Optimization result was expanded
 

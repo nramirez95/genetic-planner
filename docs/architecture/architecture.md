@@ -873,37 +873,52 @@ Application Service
 
 # 27. Correct Generation Flow
 
-A schedule generation request follows:
+Schedule generation is orchestrated by the Application Layer.
 
-```text
-React
-    ↓ REST
-ScheduleController
-    ↓
-ScheduleGenerationService
-    ↓
-PlanningRepository
-    ↓
-PlanningProblem
-    ↓
-ProblemValidator
-    ↓
-GeneticEngine
-    ↓
-PlanningResult
-    ↓
-ScheduleRepository
-    ↓
-PostgreSQL
-    ↓
-REST Response
-    ↓
-React
-```
+The frontend first persists the planning configuration and then
+requests initial schedule generation.
+
+The backend generation flow is:
+
+    React
+        |
+        v
+    ScheduleGenerationController
+        |
+        v
+    ScheduleGenerationService
+        |
+        +-- PlanningOperationCoordinator
+        |
+        +-- PlanningProblemPersistencePort
+        |
+        +-- ProblemValidator
+        |
+        +-- GeneticEngine
+        |
+        +-- OptimizationResultPersistencePort
+        |
+        v
+    REST Response
 
 The Application Service coordinates the process.
 
-The Genetic Engine does not manage persistence.
+The Genetic Engine does not manage persistence and does not
+depend on the REST API or frontend.
+
+The initial generation operation persists the optimization result
+before returning a successful response.
+
+The frontend retrieves the persisted result through a separate
+read endpoint.
+
+Generation remains synchronous from the perspective of the HTTP
+request. The frontend displays an indeterminate progress state
+while waiting for the response.
+
+See [Schedule Generation](schedule-generation.md) for the complete
+generation lifecycle, concurrency protection, recovery behavior
+and API contracts.
 
 ---
 
@@ -1555,6 +1570,84 @@ Logical modules are separated inside one Spring Boot application.
 ## AD12 — Avoid unnecessary enterprise complexity
 
 The architecture should support the MVP rather than introduce infrastructure without clear project value.
+
+## AD13 — Schedule generation remains synchronous
+
+Schedule optimization is executed within a synchronous backend
+request.
+
+The frontend displays an indeterminate progress state while
+the backend evaluates candidate schedules.
+
+This avoids introducing distributed job queues, persistent
+execution workers or real-time communication infrastructure
+during the MVP.
+
+The architecture may evolve towards asynchronous execution
+if future performance experiments justify the additional complexity.
+
+## AD14 — Planning operations are coordinated per planning identifier
+
+Operations that modify or generate a planning are coordinated
+using a shared application-level coordinator.
+
+Conflicting operations targeting the same planning identifier
+are rejected rather than executed concurrently.
+
+Operations targeting different planning identifiers may
+execute independently.
+
+The coordinator belongs to the Application Layer and remains
+independent of the Genetic Engine and persistence implementation.
+
+The current implementation assumes a single backend instance.
+
+## AD15 — Initial schedule generation is idempotent
+
+Initial schedule generation is separated from explicit
+schedule regeneration.
+
+When a persisted optimization result already exists for a
+planning, repeating the initial generation operation does
+not execute the Genetic Engine again.
+
+Updating a planning configuration invalidates its previous
+optimization result.
+
+This allows the frontend to recover from uncertain communication
+failures without unnecessarily repeating optimization.
+
+## AD16 — Planning configuration changes are transactional
+
+Planning configuration creation, modification and deletion
+are executed within transactional boundaries.
+
+Updating a planning and invalidating its previous optimization
+result belong to the same transaction.
+
+The operation coordinator surrounds the transaction execution
+so that conflicting operations remain blocked until the
+transaction completes under the current REST entry points.
+
+If a transaction fails, its changes are rolled back and the
+operation coordinator releases the planning identifier.
+
+## AD17 — Recovery is explicit and conservative
+
+A communication failure does not necessarily mean that the
+backend operation has failed.
+
+The frontend distinguishes known failures from operations
+whose outcomes cannot be determined.
+
+For uncertain outcomes, the frontend queries the current
+server state before allowing another attempt.
+
+Planning creation and generation mutations are not retried
+automatically.
+
+When an existing planning configuration cannot be verified,
+the frontend does not overwrite it automatically.
 
 ---
 

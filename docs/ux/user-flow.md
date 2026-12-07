@@ -753,6 +753,28 @@ Optimizing assignments and constraints.
 
 Technical details such as chromosome representation, crossover, mutation, or Jenetics internals should not be required for normal users.
 
+### Implemented Generation Workflow
+
+The generation workflow first persists the validated planning
+configuration and then requests initial schedule generation.
+
+The generation dialog distinguishes between:
+
+- Saving the planning configuration.
+- Generating the schedule.
+- Checking the server state.
+- Recovering an interrupted operation.
+
+An indeterminate progress indicator is displayed during active
+operations.
+
+Repeated submissions and accidental dialog dismissal are prevented.
+
+Successful generation automatically opens the Results page.
+
+The optimization result is retrieved from the backend rather than
+being maintained exclusively in frontend state.
+
 ---
 
 # 13. Step 7 — Results
@@ -822,6 +844,31 @@ Depending on the implemented MVP scope, possible actions include:
 ```
 
 Export functionality is not required for the initial MVP and may be added later.
+
+## 13.3 Initial Results Implementation
+
+The first Results implementation displays persisted optimization
+metrics and feasibility information.
+
+The available information includes:
+
+- Planning name.
+- Fitness.
+- HARD and SOFT violation counts.
+- Execution time.
+- Executed generations.
+- Assignment count.
+
+Both feasible and non-feasible results are displayed.
+
+Refreshing the page retrieves the existing persisted result.
+
+If result retrieval fails, the user can retry the read operation
+without executing optimization again.
+
+Calendar visualization, assignment tables, detailed constraint
+explanations and regeneration controls remain part of the target
+Results design and are implemented in subsequent development tasks.
 
 ---
 
@@ -1038,15 +1085,57 @@ Possible actions:
 
 ## 16.8 Generation Error
 
-If the optimization process cannot complete because of an application error:
+A generation workflow may be interrupted during planning
+persistence, optimization or communication with the backend.
 
-```text
-The schedule could not be generated due to an unexpected error.
+The interface distinguishes between known failures and operations
+whose outcomes cannot be determined.
 
-Please review the configuration and try again.
-```
+### Known Failure
 
-Technical stack traces should not be shown in the user interface.
+The user is informed that the operation could not complete.
+
+Available actions:
+
+- Back to review.
+- Try again.
+
+The wizard configuration remains available for correction.
+
+### Uncertain Outcome or Operation Conflict
+
+The backend may still be processing the operation or may have
+completed it before the response was lost.
+
+Available actions:
+
+- Check server status.
+- Exit to dashboard.
+
+The frontend does not automatically repeat uncertain operations.
+
+If the backend reports an active operation, the user can check
+its status again.
+
+If generation has completed, the persisted result is retrieved.
+
+If the planning configuration cannot be verified, the interface
+avoids automatically overwriting it.
+
+Leaving the wizard requires explicit confirmation.
+
+Technical stack traces are not displayed to the user.
+
+## 16.9 Result Retrieval Error
+
+A persisted optimization result may temporarily be unavailable
+because of a communication or backend failure.
+
+The Results page provides an explicit retry action.
+
+Retrying result retrieval does not trigger a new optimization.
+
+The user may also return to the Dashboard.
 
 ---
 

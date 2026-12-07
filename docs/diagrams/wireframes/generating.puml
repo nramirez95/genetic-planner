@@ -1,20 +1,21 @@
 @startsalt
 {
   {+
-    Generating Schedule
+    Schedule optimization
 
     ==========================================
 
     ( Loading... )
 
-    Optimising your schedule...
+    Generating Schedule
 
     Genetic Planner is evaluating
     candidate schedules and searching
     for the best solution.
 
-    Optimization mode:
-    BALANCED
+    { Optimization mode | BALANCED }
+    { Population size | 100 }
+    { Generations | 300 }
 
     ==========================================
 

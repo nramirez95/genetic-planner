@@ -730,23 +730,61 @@ The spinner/progress indicator represents an indeterminate operation.
 
 We should not show fictitious percentages if the backend does not provide real progress.
 
+### Implemented Generation States
+
+The generation dialog supports the following active states:
+
+| State | Displayed operation |
+|---|---|
+| Saving | Persisting the planning configuration |
+| Generating | Optimizing the schedule |
+| Recovering | Checking the current server state |
+
+All active states use an indeterminate progress indicator.
+
+The dialog cannot be accidentally dismissed during execution.
+
+The selected optimization configuration remains visible.
+
 ---
 
 # 17. Generation Error
 
-If optimization fails:
+The generation error dialog adapts its available actions to
+the type of failure.
 
-```text
-┌───────────────────────────────────────────────┐
-│ Unable to generate schedule                   │
-│                                               │
-│ The optimization process could not complete.  │
-│                                               │
-│ [ Back to configuration ]     [ Try Again ]   │
-└───────────────────────────────────────────────┘
-```
+## Known Failure
 
-Technical details should not be exposed directly to the user.
+    +---------------------------------------------+
+    | Generation interrupted                      |
+    |                                             |
+    | The operation could not complete.           |
+    | Review the configuration and try again.     |
+    |                                             |
+    | Your configuration has been preserved.      |
+    |                                             |
+    | [ Back to review ]        [ Try again ]     |
+    +---------------------------------------------+
+
+## Uncertain Outcome or Conflict
+
+    +---------------------------------------------+
+    | Generation interrupted                      |
+    |                                             |
+    | The operation may still be running.         |
+    | Check the current server state.             |
+    |                                             |
+    | Your configuration has been preserved.      |
+    |                                             |
+    | [ Exit to dashboard ] [ Check server status]|
+    +---------------------------------------------+
+
+The interface does not automatically repeat operations with
+uncertain outcomes.
+
+Leaving the wizard requires explicit confirmation.
+
+Technical stack traces are not displayed.
 
 ---
 
@@ -762,6 +800,36 @@ It must show both:
 * The quality of the solution.
 
 ---
+
+## Initial Implementation
+
+The initial Results implementation provides a summary of the
+persisted optimization result.
+
+    +---------------------------------------------+
+    | Computer Science Timetable                  |
+    | Feasible Schedule                           |
+    |                                             |
+    | Fitness       HARD          SOFT            |
+    | 35            0 violations  5 violations    |
+    |                                             |
+    | Time          Generations   Assignments     |
+    | 1.8 s         300           25              |
+    |                                             |
+    | The optimization result has been saved.     |
+    |                                             |
+    | [ Back to Dashboard ]                       |
+    +---------------------------------------------+
+
+The result is retrieved from the backend and remains available
+after refreshing the page.
+
+A retrieval failure provides a retry action that does not
+execute the Genetic Engine again.
+
+The following main wireframe and subsequent sections describe
+the target Results design, including advanced visualization
+and regeneration features.
 
 ## Main Wireframe
 
@@ -1064,3 +1132,4 @@ Understand the result
 The interface exposes domain-oriented terminology to users while maintaining the generic `PlanningProblem` architecture internally.
 
 The wireframes deliberately favour clarity and implementation speed over advanced UI functionality, keeping the interface aligned with the Genetic Planner MVP.
+

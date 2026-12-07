@@ -17,12 +17,13 @@ package "React + TypeScript + Vite" {
     component "Zod" as Zod
 
     component "React State / Context" as State
-
+    component "Generation Orchestration" as Generation
     component "TanStack Query" as Query
 
     package "API Layer" {
         component "API Modules" as API
         component "Axios Client" as Axios
+        component "Request Timeout Policy" as Timeouts
     }
 }
 
@@ -35,12 +36,29 @@ Features --> Calendar
 Features --> Forms
 Features --> State
 Features --> Query
+Features --> Generation
 
 Forms --> Zod
 
+Generation --> State
+Generation --> Query
+Generation --> API
+
 Query --> API
 API --> Axios
+API --> Timeouts
+
 Axios --> Backend : REST / JSON
+
+note right of Generation
+Coordinates:
+- Configuration persistence
+- Initial generation
+- Explicit recovery
+- Results navigation
+
+No optimization logic.
+end note
 
 note right of Query
 Server state:
@@ -54,13 +72,17 @@ note right of State
 Local state:
 - Wizard step
 - Dialogs
+- Generation lifecycle
 - Filters
 - UI selections
 end note
 
 note bottom of Calendar
-Schedule visualization only.
-No planning or optimization logic.
+Target schedule visualization.
+Advanced Results integration
+follows GP-59.
+
+No optimization logic.
 end note
 
 @enduml

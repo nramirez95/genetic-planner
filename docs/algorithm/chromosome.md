@@ -586,52 +586,52 @@ AssignmentOption list.
 
 Identifiers themselves are never encoded as integer values.
 
+### Jenetics range semantics
+
+Jenetics integer chromosome ranges use an inclusive lower bound and
+an exclusive upper bound.
+
+For an Activity with N candidate options, where N > 0, the chromosome
+is created using:
+
+    IntegerChromosome.of(0, optionCount, 1)
+
+The resulting valid allele values are:
+
+    0 <= allele < N
+
+This ensures that every candidate option, including the last option
+in the ordered list, is reachable during optimization.
+
+The semantic allele domain remains 0..N-1.
+
 ---
 
 ## 15. Single-Option Activities
 
-An implementation-specific edge case exists when an Activity contains
-exactly one AssignmentOption.
+An Activity may contain exactly one AssignmentOption.
 
-Semantically:
+In this case:
 
-```text
-options = [O0]
-```
+    options = [O0]
+    only valid allele = 0
 
-means:
+The same chromosome construction is used for both single-option
+and multi-option activities:
 
-```text
-only valid allele = 0
-```
+    IntegerChromosome.of(0, optionCount, 1)
 
-A normal random integer chromosome with equal lower and upper bounds
-cannot be generated using the same Jenetics construction used for
-multi-option domains.
+When optionCount is 1, the range is [0, 1), meaning that zero is
+the only possible allele.
 
-Therefore `ScheduleGenotypeCodec` handles this case explicitly by
-constructing a fixed gene whose only usable value is:
+No special chromosome construction is required.
 
-```text
-0
-```
-
-Conceptually:
-
-```text
-Activity
-   │
-   └── one AssignmentOption
-             │
-             ▼
-          allele 0
-```
-
-This is an implementation adaptation only.
-
-It does not change the conceptual rule:
+This preserves the conceptual rule:
 
 > Every Activity corresponds to one genetic decision.
+
+An Activity with a single candidate option represents a fixed
+decision within the search space.
 
 ---
 
@@ -1240,20 +1240,21 @@ The implementation uses:
 SinglePointCrossover
 ```
 
-### Jenetics range details were refined
+#### Jenetics range details were refined
 
 The conceptual domain remains:
 
-```text
-N options → indexes 0..N-1
-```
+    N options -> indexes 0..N-1
 
-Implementation and tests focus on the valid allele values rather than
-depending on Jenetics internal range metadata.
+The implementation uses an exclusive upper bound equal to the
+number of candidate options.
 
-This was necessary because different Jenetics construction APIs expose
-range bounds differently, particularly for manually constructed
-single-option genes.
+This guarantees that the complete candidate domain is available
+to the Genetic Engine and provides a uniform representation for
+single-option and multi-option activities.
+
+Regression tests verify valid allele ranges, encoding and decoding
+consistency, and the availability of the last candidate option.
 
 ---
 

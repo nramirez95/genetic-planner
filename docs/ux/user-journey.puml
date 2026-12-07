@@ -58,3 +58,107 @@ endif
 stop
 
 @enduml
+
+@startuml
+title Genetic Planner - User Journey
+
+start
+
+:Dashboard;
+:New Planning;
+:Choose Template;
+
+if (Selected template?) then (Academic)
+    :Academic Scheduling;
+else (Work Shift)
+    :Work Shift Scheduling;
+    note right
+        Target frontend workflow
+    end note
+endif
+
+repeat
+    :Configure Problem;
+    :Configure Constraints;
+    :Configure Optimization;
+    :Review;
+    if (Configuration valid?) then (Yes)
+    else (No)
+        :Show validation errors;
+    endif
+repeat while (Configuration invalid?) is (Yes)
+-> No;
+
+repeat
+    :Persist planning configuration;
+    :Request initial generation;
+
+    if (Generation completed?) then (Yes)
+        :Retrieve persisted result;
+    else (No)
+        :Generation interrupted;
+
+        if (Outcome uncertain or conflict?) then (Yes)
+
+            repeat
+                if (Exit to dashboard?) then (Yes)
+                    :Confirm exit;
+                    :Dashboard;
+                    stop
+                endif
+
+                :Check server status;
+
+            repeat while (Operation active or status unavailable?) is (Yes)
+            -> No;
+
+            if (Generation completed and verified?) then (Yes)
+                :Retrieve persisted result;
+            elseif (Safe retry possible?) then (Yes)
+                :Return to Review;
+            else (No)
+                :Inspect existing planning via Dashboard;
+                stop
+            endif
+
+        else (Known failure)
+            :Review configuration or retry;
+        endif
+    endif
+
+repeat while (Generation requires retry?) is (Yes)
+-> No;
+
+while (Result retrieval failed?) is (Yes)
+    :Display result retrieval error;
+    if (Return to Dashboard?) then (Yes)
+        :Dashboard;
+        stop
+    else (Retry)
+        :Retrieve persisted result;
+    endif
+endwhile (No)
+
+if (Feasible solution?) then (Yes)
+    :Show feasible result;
+else (No)
+    :Show non-feasible result;
+    :Show HARD constraint violations;
+endif
+
+:Results;
+:Display optimization metrics;
+
+note right
+    Target Results features:
+    - Calendar visualization
+    - Assignment table
+    - Constraint details
+    - Regeneration
+end note
+
+:Back to Dashboard;
+
+stop
+
+@enduml

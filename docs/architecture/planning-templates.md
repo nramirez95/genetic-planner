@@ -623,6 +623,60 @@ This preserves:
 
 > **One Activity = one genetic scheduling decision.**
 
+### Academic Location Capacity Inference
+
+The Academic Scheduling Template derives the required location
+capacity of an Activity from its associated student groups.
+
+When student group sizes are available, the template calculates
+the sum of their known sizes.
+
+An explicitly configured required capacity may increase this
+value but cannot reduce the known minimum requirement.
+
+The effective required capacity is determined as follows:
+
+| Known group sizes | Explicit capacity | Effective capacity |
+|---|---|---|
+| Available | Not specified | Sum of known group sizes |
+| Available | Specified | Maximum of both values |
+| Not available | Specified | Explicit capacity |
+| Not available | Not specified | Undefined |
+
+When only some student group sizes are available, their sum
+represents a known lower bound.
+
+Teachers are not included in the inferred student capacity.
+
+Examples:
+
+| Student group sizes | Explicit capacity | Effective capacity |
+|---|---:|---:|
+| 25 | Undefined | 25 |
+| 25 | 15 | 25 |
+| 25 | 40 | 40 |
+| 25 and 15 | Undefined | 40 |
+| 25 and unknown | Undefined | 25 |
+| Unknown | 30 | 30 |
+| Unknown | Undefined | Undefined |
+
+The inferred value is mapped to:
+
+    Activity.requiredLocationCapacity
+
+The generic LocationCapacityConstraint evaluates this value
+against Location.capacity.
+
+Capacity inference belongs to the Academic Scheduling Template,
+not to the Genetic Engine or the generic constraint implementation.
+
+Disabling the LocationCapacityConstraint disables the corresponding
+capacity evaluation.
+
+The inference is applied when an academic configuration is
+transformed into the generic planning model. Previously persisted
+planning problems are not recalculated automatically.
+
 ---
 
 ## 8.6 Academic TimeSlots
@@ -1757,6 +1811,13 @@ LocationCapacityConstraint
 ```
 
 performing the corresponding evaluation.
+
+The Academic Scheduling Template additionally derives the effective
+required location capacity from known student group sizes and
+optional explicit capacity requirements.
+
+This transformation remains outside the generic domain and
+preserves the template independence of LocationCapacityConstraint.
 
 ---
 

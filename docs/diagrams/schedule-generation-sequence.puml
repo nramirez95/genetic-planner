@@ -1,0 +1,112 @@
+@startuml
+title Genetic Planner - Schedule Generation Sequence
+
+skinparam shadowing false
+skinparam roundcorner 10
+
+actor User
+participant "Planning Wizard" as Wizard
+participant "Generation Hook" as Hook
+participant "REST API" as API
+participant "PlanningService" as Planning
+participant "ScheduleGenerationService" as Generation
+participant "Operation Coordinator" as Coordinator
+participant "ProblemValidator" as Validator
+participant "GeneticEngine" as Engine
+database "Persistence / PostgreSQL" as DB
+
+User -> Wizard : Generate
+Wizard -> Wizard : Validate complete configuration
+
+alt Invalid configuration
+    Wizard --> User : Display validation errors
+else Valid configuration
+
+    Wizard -> Hook : start(request)
+    Hook -> Hook : Acquire execution guard
+
+    opt Configuration requires persistence
+        Hook -> API : POST / PUT academic configuration
+        API -> Planning : Create / update configuration
+        Planning -> Coordinator : Acquire planning identifier
+
+        group Transaction
+            Planning -> DB : Persist planning configuration
+            opt Updating existing configuration
+                Planning -> DB : Invalidate previous result
+            end
+        end
+
+        Planning -> Coordinator : Release identifier
+        Planning --> API : Persisted configuration
+        API --> Hook : Successful response
+    end
+
+    Hook -> API : POST /{id}/generate-initial
+    API -> Generation : generateInitial(id)
+    Generation -> Coordinator : Acquire GENERATE
+
+    Generation -> DB : Check planning and existing result
+
+    alt Result already exists
+        note right of Generation
+            No additional optimization
+        end note
+    else No persisted result
+        Generation -> DB : Load planning and configuration
+        Generation -> Validator : Validate planning problem
+        Validator --> Generation : Validation successful
+        Generation -> Engine : optimize(problem, config)
+        Engine --> Generation : OptimizationResult
+        Generation -> DB : Persist result
+    end
+
+    Generation -> Coordinator : Release identifier
+    Generation --> API : Completed
+    API --> Hook : 204 No Content
+
+    Hook -> Wizard : Navigate to Results
+    Wizard -> API : GET /{id}/result
+    API -> DB : Retrieve persisted result
+    DB --> API : OptimizationResult
+    API --> Wizard : 200 OK
+    Wizard --> User : Display result
+
+end
+
+note over Planning, Coordinator
+Conflicting operations are rejected.
+Acquired identifiers are released on failure.
+end note
+
+== Recovery after an uncertain generation outcome ==
+
+User -> Hook : Check server status
+Hook -> API : GET /{id}/generation-status
+API -> Generation : getStatus(id)
+Generation -> Coordinator : Attempt READ_STATUS
+
+alt Active operation
+    Coordinator --> Generation : Operation conflict
+    Generation --> API : RUNNING or BUSY
+else Status check acquired
+    Generation -> DB : Check planning and result
+    Generation -> Coordinator : Release identifier
+    Generation --> API : NOT_FOUND / NOT_STARTED / COMPLETED
+end
+
+API --> Hook : Generation status
+
+alt COMPLETED
+    Hook -> API : GET /{id}/result
+    API -> DB : Retrieve result
+    DB --> API : OptimizationResult
+    API --> Hook : Persisted result
+    Hook --> User : Open Results
+else RUNNING or BUSY
+    Hook --> User : Operation still active
+else NOT_STARTED or NOT_FOUND
+    Hook --> User : Return to Review
+end
+
+@enduml
