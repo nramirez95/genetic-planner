@@ -52,4 +52,23 @@ export const generationApi = {
 
         return response.data;
     },
+
+    async generateInitial(
+        planningId: string,
+    ): Promise<void> {
+        await apiClient.post(
+            `${BASE_PATH}/${encodeURIComponent(planningId)}/generate-initial`,
+        );
+    },
+
+    async getStatus(
+        planningId: string,
+    ): Promise<GenerationStatusResponse> {
+        const response =
+            await apiClient.get<GenerationStatusResponse>(
+                `${BASE_PATH}/${encodeURIComponent(planningId)}/generation-status`,
+            );
+
+        return response.data;
+    },
 };
