@@ -3,6 +3,7 @@ import { apiClient } from '../../../api/client';
 
 import type { PlanningSummary } from '../types/planning';
 import type { AcademicPlanningRequest } from '../types/academicPlanning';
+import {REQUEST_TIMEOUTS} from "../../../api/requestTimeouts.ts";
 
 const BASE_PATH = '/api/plannings';
 
@@ -29,6 +30,9 @@ export const planningsApi = {
         const response = await apiClient.post<PlanningSummary>(
             `${BASE_PATH}/from-template/academic`,
             request,
+            {
+                timeout: REQUEST_TIMEOUTS.PLANNING_WRITE,
+            },
         );
 
         return response.data;
@@ -40,6 +44,9 @@ export const planningsApi = {
         const response = await apiClient.put<PlanningSummary>(
             `${BASE_PATH}/from-template/academic/${encodeURIComponent(request.id)}`,
             request,
+            {
+                timeout: REQUEST_TIMEOUTS.PLANNING_WRITE,
+            },
         );
 
         return response.data;
@@ -47,7 +54,10 @@ export const planningsApi = {
 
     async delete(id: string): Promise<void> {
         await apiClient.delete(
-            `${BASE_PATH}/${encodeURIComponent(id)}`
+            `${BASE_PATH}/${encodeURIComponent(id)}`,
+            {
+                timeout: REQUEST_TIMEOUTS.PLANNING_WRITE,
+            },
         );
     },
 };

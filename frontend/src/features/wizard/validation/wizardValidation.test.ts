@@ -415,11 +415,164 @@ describe('cross-step validation', () => {
         );
     });
 
-    it('preserves unrestricted and empty selections', () => {
+    it('accepts unrestricted period and classroom selections', () => {
         const values = createAcademicWizardFixture();
 
         values.lessons[0].allowedTeachingPeriodIds = null;
-        values.lessons[0].allowedClassroomIds = [];
+        values.lessons[0].allowedClassroomIds = null;
+
+        expect(validateWizard(values).valid).toBe(true);
+    });
+});
+
+describe('structural generation validation', () => {
+    it('rejects duplicate IDs across teachers and student groups', () => {
+        const values = createAcademicWizardFixture();
+
+        values.studentGroups[0].id = values.teachers[0].id;
+
+        const result = validateWizardStep('resources', values);
+
+        expect(result.valid).toBe(false);
+        expect(result.issues).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({
+                    stepId: 'resources',
+                    path: 'studentGroups.0.id',
+                }),
+            ]),
+        );
+    });
+
+    it('rejects planning without lessons', () => {
+        const values = createAcademicWizardFixture({
+            lessons: [],
+        });
+
+        const result = validateWizardStep('activities', values);
+
+        expect(result.valid).toBe(false);
+        expect(result.issues).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({
+                    stepId: 'activities',
+                    path: 'lessons',
+                }),
+            ]),
+        );
+    });
+
+    it('allows configuring lessons before teaching periods', () => {
+        const values = createAcademicWizardFixture({
+            teachingPeriods: [],
+            classrooms: [],
+        });
+
+        expect(
+            validateWizardStep('activities', values).valid,
+        ).toBe(true);
+    });
+
+    it('rejects complete planning without teaching periods', () => {
+        const values = createAcademicWizardFixture({
+            teachingPeriods: [],
+        });
+
+        const result = validateWizard(values);
+
+        expect(result.valid).toBe(false);
+        expect(result.issues).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({
+                    stepId: 'timeSlotsLocations',
+                    path: 'teachingPeriods',
+                }),
+            ]),
+        );
+    });
+
+    it.each([
+        'allowedTeachingPeriodIds',
+        'allowedClassroomIds',
+    ] as const)(
+        'rejects explicitly empty %s',
+        (field) => {
+            const values = createAcademicWizardFixture();
+
+            values.lessons[0][field] = [];
+
+            const result = validateWizard(values);
+
+            expect(result.valid).toBe(false);
+            expect(result.issues).toEqual(
+                expect.arrayContaining([
+                    expect.objectContaining({
+                        stepId: 'activities',
+                        path: `lessons.0.${field}`,
+                    }),
+                ]),
+            );
+        },
+    );
+
+    it('allows planning without classrooms', () => {
+        const values = createAcademicWizardFixture({
+            classrooms: [],
+        });
+
+        expect(validateWizard(values).valid).toBe(true);
+    });
+
+    it('allows lessons without academic resource requirements', () => {
+        const values = createAcademicWizardFixture({
+            teachers: [],
+            studentGroups: [],
+        });
+
+        values.lessons.forEach((lesson) => {
+            lesson.teacherIds = [];
+            lesson.studentGroupIds = [];
+        });
+
+        expect(validateWizard(values).valid).toBe(true);
+    });
+
+    it('allows planning without optional constraints', () => {
+        const values = createAcademicWizardFixture({
+            constraints: [],
+        });
+
+        expect(validateWizard(values).valid).toBe(true);
+    });
+
+    it('allows partially overlapping teaching periods', () => {
+        const values = createAcademicWizardFixture();
+
+        values.teachingPeriods[1].start =
+            '2026-12-07T09:30';
+
+        expect(validateWizard(values).valid).toBe(true);
+    });
+
+    it('allows structurally valid but conflicting lessons', () => {
+        const values = createAcademicWizardFixture();
+
+        values.lessons.forEach((lesson) => {
+            lesson.allowedTeachingPeriodIds = ['period-1'];
+            lesson.allowedClassroomIds = ['classroom-1'];
+        });
+
+        expect(validateWizard(values).valid).toBe(true);
+    });
+
+    it('accepts planning after structural errors are corrected', () => {
+        const values = createAcademicWizardFixture();
+
+        values.lessons[0].allowedTeachingPeriodIds = [];
+
+        expect(validateWizard(values).valid).toBe(false);
+
+        values.lessons[0].allowedTeachingPeriodIds = null;
 
         expect(validateWizard(values).valid).toBe(true);
     });

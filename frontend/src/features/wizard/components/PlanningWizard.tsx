@@ -381,6 +381,7 @@ export default function PlanningWizard() {
                 onReturnToReview={
                     generation.returnToReview
                 }
+                onExit={generation.exitToDashboard}
             />
         </FormProvider>
     );

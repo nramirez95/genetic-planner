@@ -200,6 +200,14 @@ export function validateWizardStep(
         case 'timeSlotsLocations': {
             const issues: WizardValidationIssue[] = [];
 
+            if (values.teachingPeriods.length === 0) {
+                issues.push({
+                    stepId,
+                    path: 'teachingPeriods',
+                    message: 'Add at least one teaching period.',
+                });
+            }
+
             const periodsResult =
                 validateTeachingPeriods(
                     values.teachingPeriods,

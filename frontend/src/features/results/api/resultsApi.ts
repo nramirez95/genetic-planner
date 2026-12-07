@@ -1,5 +1,9 @@
 import { apiClient } from '../../../api/client';
 
+import {
+    REQUEST_TIMEOUTS,
+} from '../../../api/requestTimeouts';
+
 import type {
     OptimizationResultResponse,
 } from '../types/optimizationResult';
@@ -13,6 +17,9 @@ export const resultsApi = {
         const response =
             await apiClient.get<OptimizationResultResponse>(
                 `${BASE_PATH}/${encodeURIComponent(planningId)}/result`,
+                {
+                    timeout: REQUEST_TIMEOUTS.RESULT,
+                },
             );
 
         return response.data;

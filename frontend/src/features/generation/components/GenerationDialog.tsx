@@ -23,6 +23,7 @@ interface GenerationDialogProps {
     onRetry: () => void;
     onRecover: () => void;
     onReturnToReview: () => void;
+    onExit: () => void;
 }
 
 export default function GenerationDialog({
@@ -32,9 +33,11 @@ export default function GenerationDialog({
                                              onRetry,
                                              onRecover,
                                              onReturnToReview,
+                                             onExit,
                                          }: GenerationDialogProps) {
     const hasError =
         phase === 'error' && failure !== null;
+
 
     return (
         <Dialog
@@ -60,6 +63,7 @@ export default function GenerationDialog({
                         onRetry={onRetry}
                         onRecover={onRecover}
                         onReturnToReview={onReturnToReview}
+                        onExit={onExit}
                     />
                 ) : (
                     <GeneratingView

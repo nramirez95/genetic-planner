@@ -31,17 +31,23 @@ export function toGenerationFailure(
 
     const status = error.response?.status ?? null;
     const data = error.response?.data;
+    const isTimeout =
+        error.code === 'ECONNABORTED' ||
+        error.code === 'ETIMEDOUT';
 
     return {
         phase,
 
         message:
-            status === null
-                ? 'The server response could not be received. ' +
+            isTimeout
+                ? 'The server did not respond within the expected time. ' +
                 'The operation may still be running.'
-                : typeof data?.message === 'string'
-                    ? data.message
-                    : fallbackMessage,
+                : status === null
+                    ? 'The server response could not be received. ' +
+                    'The operation may still be running.'
+                    : typeof data?.message === 'string'
+                        ? data.message
+                        : fallbackMessage,
 
         status,
 
@@ -50,6 +56,7 @@ export function toGenerationFailure(
             : [],
 
         outcomeUnknown:
+            isTimeout ||
             status === null ||
             status >= 500 ||
             status === 408,

@@ -12,6 +12,7 @@ import { resultsApi } from './resultsApi';
 import {
     createResultFixture,
 } from '../../../test/fixtures/optimizationResultFixture';
+import {REQUEST_TIMEOUTS} from "../../../api/requestTimeouts.ts";
 
 vi.mock('../../../api/client', () => ({
     apiClient: {
@@ -35,6 +36,9 @@ describe('Optimization results API', () => {
 
         expect(mockedGet).toHaveBeenCalledWith(
             '/api/plannings/planning-1/result',
+            {
+                timeout: REQUEST_TIMEOUTS.RESULT,
+            },
         );
     });
 
@@ -47,6 +51,9 @@ describe('Optimization results API', () => {
 
         expect(mockedGet).toHaveBeenCalledWith(
             '/api/plannings/planning%2F1/result',
+            {
+                timeout: REQUEST_TIMEOUTS.RESULT,
+            },
         );
     });
 

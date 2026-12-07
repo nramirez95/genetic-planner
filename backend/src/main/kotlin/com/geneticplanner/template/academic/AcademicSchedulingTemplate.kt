@@ -201,8 +201,11 @@ class AcademicSchedulingTemplate {
 
     private fun createActivities(
         config: AcademicSchedulingConfig
-    ): List<Activity> =
-        config.lessons.map { lesson ->
+    ): List<Activity> {
+        val studentGroupsById =
+            config.studentGroups.associateBy { it.id }
+
+        return config.lessons.map { lesson ->
             Activity(
                 id = lesson.id,
                 name = lesson.name,
@@ -214,9 +217,13 @@ class AcademicSchedulingTemplate {
                 allowedLocationIds =
                     lesson.allowedClassroomIds,
                 requiredLocationCapacity =
-                    lesson.requiredCapacity
+                    resolveRequiredCapacity(
+                        lesson = lesson,
+                        studentGroupsById = studentGroupsById
+                    )
             )
         }
+    }
 
     private fun createRequirements(
         lesson: AcademicLesson
@@ -272,6 +279,37 @@ class AcademicSchedulingTemplate {
                 locations = locations
             )
         )
+
+    private fun resolveRequiredCapacity(
+        lesson: AcademicLesson,
+        studentGroupsById: Map<String, AcademicStudentGroup>
+    ): Int? {
+        val knownGroupSizes = lesson.studentGroupIds
+            .mapNotNull { groupId ->
+                studentGroupsById.getValue(groupId).size
+            }
+
+        val inferredCapacity =
+            if (knownGroupSizes.isEmpty()) {
+                null
+            } else {
+                val total = knownGroupSizes.sumOf {
+                    it.toLong()
+                }
+
+                require(total <= Int.MAX_VALUE.toLong()) {
+                    "Lesson '${lesson.id}' requires a capacity " +
+                            "greater than the supported maximum."
+                }
+
+                total.toInt()
+            }
+
+        return listOfNotNull(
+            lesson.requiredCapacity,
+            inferredCapacity
+        ).maxOrNull()
+    }
 
     companion object {
         const val TEMPLATE_TYPE = "ACADEMIC"

@@ -17,7 +17,9 @@ const lessonSchema = z.object({
         .nullable(),
 });
 
-export const activitiesSchema = z.array(lessonSchema);
+export const activitiesSchema = z
+    .array(lessonSchema)
+    .min(1, 'Add at least one lesson.');
 
 export function validateActivities(values: AcademicWizardValues) {
     const result = activitiesSchema.safeParse(values.lessons);
@@ -49,6 +51,24 @@ export function validateActivities(values: AcademicWizardValues) {
             });
         }
         lessonIds.add(id);
+
+        if (lesson.allowedTeachingPeriodIds?.length === 0) {
+            issues.push({
+                index,
+                field: 'allowedTeachingPeriodIds',
+                message:
+                    'Select at least one teaching period or allow any available period.',
+            });
+        }
+
+        if (lesson.allowedClassroomIds?.length === 0) {
+            issues.push({
+                index,
+                field: 'allowedClassroomIds',
+                message:
+                    'Select at least one classroom or allow any available classroom.',
+            });
+        }
 
         const references = [
             {

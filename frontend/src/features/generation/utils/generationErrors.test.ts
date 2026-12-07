@@ -110,4 +110,32 @@ describe('Generation error handling', () => {
             'The planning configuration could not be saved.',
         );
     });
+
+    it.each([
+        'ECONNABORTED',
+        'ETIMEDOUT',
+    ])(
+        'treats timeout %s as an unknown outcome',
+        (code) => {
+            const failure = toGenerationFailure(
+                {
+                    isAxiosError: true,
+                    code,
+                    message: 'Request timeout',
+                },
+                'generating',
+            );
+
+            expect(failure.status).toBeNull();
+
+            expect(failure.outcomeUnknown).toBe(true);
+
+            expect(failure.phase).toBe('generating');
+
+            expect(failure.message).toBe(
+                'The server did not respond within the expected time. ' +
+                'The operation may still be running.',
+            );
+        },
+    );
 });

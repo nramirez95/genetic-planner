@@ -13,8 +13,9 @@ export function useGenerateSchedule() {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: generationApi.generate,
+        mutationFn: generationApi.generateInitial,
 
+        networkMode: 'always',
         retry: false,
 
         onSuccess: async (_result, planningId) => {

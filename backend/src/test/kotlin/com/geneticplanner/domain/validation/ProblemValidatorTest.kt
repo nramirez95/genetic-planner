@@ -490,6 +490,159 @@ class ProblemValidatorTest {
         )
     }
 
+    @Test
+    fun `planning problem without activities is invalid`() {
+        val problem = validProblem().copy(
+            activities = emptyList()
+        )
+
+        val result = validator.validate(problem)
+
+        assertFalse(result.isValid)
+        assertTrue(
+            result.errors.any {
+                it.code == ValidationErrorCode.NO_ACTIVITIES &&
+                        it.entityType == "PlanningProblem" &&
+                        it.field == "activities"
+            }
+        )
+    }
+
+    @Test
+    fun `duplicate resource IDs across different resource types are invalid`() {
+        val original = validProblem()
+
+        val groupType = ResourceType(
+            id = "student-group",
+            name = "Student group"
+        )
+
+        val problem = original.copy(
+            resourceTypes = original.resourceTypes + groupType,
+            resources = original.resources + Resource(
+                id = original.resources.first().id,
+                name = "Group A",
+                typeId = groupType.id
+            )
+        )
+
+        val result = validator.validate(problem)
+
+        assertFalse(result.isValid)
+        assertTrue(
+            result.errors.any {
+                it.code == ValidationErrorCode.DUPLICATE_ID &&
+                        it.entityType == "Resource"
+            }
+        )
+    }
+
+    @Test
+    fun `unrestricted requirement without enough resources is invalid`() {
+        val original = validProblem()
+        val activity = original.activities.first()
+
+        val requirement = activity.resourceRequirements.first().copy(
+            quantity = 2,
+            candidateResourceIds = null
+        )
+
+        val problem = original.copy(
+            activities = listOf(
+                activity.copy(
+                    resourceRequirements = listOf(requirement)
+                )
+            )
+        )
+
+        val result = validator.validate(problem)
+
+        assertFalse(result.isValid)
+        assertTrue(
+            result.errors.any {
+                it.code ==
+                        ValidationErrorCode.INSUFFICIENT_CANDIDATE_RESOURCES &&
+                        it.entityId == requirement.id
+            }
+        )
+    }
+
+    @Test
+    fun `unrestricted requirement with enough resources is valid`() {
+        val original = validProblem()
+        val activity = original.activities.first()
+
+        val requirement = activity.resourceRequirements.first().copy(
+            candidateResourceIds = null
+        )
+
+        val problem = original.copy(
+            activities = listOf(
+                activity.copy(
+                    resourceRequirements = listOf(requirement)
+                )
+            )
+        )
+
+        assertTrue(validator.validate(problem).isValid)
+    }
+
+    @Test
+    fun `activity with explicitly empty allowed locations is invalid`() {
+        val original = validProblem()
+
+        val problem = original.copy(
+            activities = listOf(
+                original.activities.first().copy(
+                    allowedLocationIds = emptySet()
+                )
+            )
+        )
+
+        val result = validator.validate(problem)
+
+        assertFalse(result.isValid)
+        assertTrue(
+            result.errors.any {
+                it.code == ValidationErrorCode.NO_POSSIBLE_LOCATION &&
+                        it.entityId == "math-session-1" &&
+                        it.field == "allowedLocationIds"
+            }
+        )
+    }
+
+    @Test
+    fun `activity without location restrictions is valid without locations`() {
+        val original = validProblem()
+
+        val problem = original.copy(
+            locations = emptyList(),
+            activities = listOf(
+                original.activities.first().copy(
+                    allowedLocationIds = null
+                )
+            )
+        )
+
+        assertTrue(validator.validate(problem).isValid)
+    }
+
+    @Test
+    fun `activity without resource requirements is valid`() {
+        val original = validProblem()
+
+        val problem = original.copy(
+            resources = emptyList(),
+            activities = listOf(
+                original.activities.first().copy(
+                    resourceRequirements = emptyList()
+                )
+            )
+        )
+
+        assertTrue(validator.validate(problem).isValid)
+    }
+
     private fun validProblem(): PlanningProblem {
         val teacherType = ResourceType(
             id = "teacher",

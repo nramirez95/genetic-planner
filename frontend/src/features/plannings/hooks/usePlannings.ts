@@ -37,13 +37,14 @@ export function useCreateAcademicPlanning() {
     return useMutation({
         mutationFn: planningsApi.createAcademic,
 
+        networkMode: 'always',
+        retry: false,
+
         onSuccess: async () => {
             await queryClient.invalidateQueries({
                 queryKey: planningQueryKeys.all,
             });
         },
-
-        retry: false,
     });
 }
 
@@ -77,6 +78,7 @@ export function useUpdateAcademicPlanning() {
     return useMutation({
         mutationFn: planningsApi.updateAcademic,
 
+        networkMode: 'always',
         retry: false,
 
         onSuccess: async (_data, request) => {

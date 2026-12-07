@@ -19,6 +19,7 @@ import {
 } from '../../../test/fixtures/academicWizardFixture';
 
 import type { PlanningSummary } from '../types/planning';
+import {REQUEST_TIMEOUTS} from "../../../api/requestTimeouts.ts";
 
 vi.mock('../../../api/client', () => ({
     apiClient: {
@@ -82,6 +83,9 @@ describe('Academic planning API', () => {
         expect(mockedPost).toHaveBeenCalledWith(
             '/api/plannings/from-template/academic',
             request,
+            {
+                timeout: REQUEST_TIMEOUTS.PLANNING_WRITE,
+            },
         );
     });
 
@@ -132,6 +136,9 @@ describe('Academic planning API', () => {
                     }),
                 ],
             }),
+            {
+                timeout: REQUEST_TIMEOUTS.PLANNING_WRITE,
+            },
         );
     });
 
@@ -157,6 +164,9 @@ describe('Academic planning API', () => {
             expect.objectContaining({
                 constraints: [],
             }),
+            {
+                timeout: REQUEST_TIMEOUTS.PLANNING_WRITE,
+            },
         );
     });
 
@@ -206,6 +216,9 @@ describe('Academic planning API', () => {
             expect.objectContaining({
                 constraints: request.constraints,
             }),
+            {
+                timeout: REQUEST_TIMEOUTS.PLANNING_WRITE,
+            },
         );
     });
 
@@ -263,6 +276,9 @@ describe('Academic planning update API', () => {
         expect(mockedPut).toHaveBeenCalledWith(
             '/api/plannings/from-template/academic/planning-1',
             request,
+            {
+                timeout: REQUEST_TIMEOUTS.PLANNING_WRITE,
+            },
         );
     });
 
@@ -304,6 +320,9 @@ describe('Academic planning update API', () => {
                 id: 'planning-1',
                 name: 'Modified planning',
             }),
+            {
+                timeout: REQUEST_TIMEOUTS.PLANNING_WRITE,
+            },
         );
     });
 

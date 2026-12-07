@@ -7,6 +7,7 @@ import com.geneticplanner.application.port.out.PlanningProblemPersistencePort
 import com.geneticplanner.domain.PlanningProblem
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
+import org.springframework.transaction.support.TransactionTemplate
 
 @Service
 class PlanningService(
@@ -14,21 +15,27 @@ class PlanningService(
     private val optimizationConfigurationPersistencePort:
     OptimizationConfigurationPersistencePort,
     private val optimizationResultPersistencePort:
-    OptimizationResultPersistencePort
+    OptimizationResultPersistencePort,
+    private val operationCoordinator: PlanningOperationCoordinator,
+    private val transactionTemplate: TransactionTemplate
 ) {
 
-    /*
-     * Existing PlanningProblem API.
-     *
-     * Kept for compatibility with existing application code and tests.
-     */
-    fun create(problem: PlanningProblem): PlanningProblem {
-        require(!persistencePort.existsById(problem.id)) {
-            throw PlanningAlreadyExistsException(problem.id)
+    fun create(problem: PlanningProblem): PlanningProblem =
+        operationCoordinator.execute(
+            problem.id,
+            PlanningOperation.CREATE
+        ) {
+            requireNotNull(
+                transactionTemplate.execute {
+                    if (persistencePort.existsById(problem.id)) {
+                        throw PlanningAlreadyExistsException(problem.id)
+                    }
+
+                    persistencePort.save(problem)
+                }
+            )
         }
 
-        return persistencePort.save(problem)
-    }
 
     fun findAll(): List<PlanningProblem> =
         persistencePort.findAll()
@@ -36,35 +43,35 @@ class PlanningService(
     fun findById(id: String): PlanningProblem? =
         persistencePort.findById(id)
 
-    @Transactional
     fun update(
         id: String,
         problem: PlanningProblem
-    ): PlanningProblem? {
-        if (!persistencePort.existsById(id)) {
-            return null
+    ): PlanningProblem? =
+        operationCoordinator.execute(
+            id,
+            PlanningOperation.UPDATE
+        ) {
+            transactionTemplate.execute transaction@{
+                if (!persistencePort.existsById(id)) {
+                    return@transaction null
+                }
+
+                require(id == problem.id) {
+                    "Planning ID in path and body must match."
+                }
+
+                val savedProblem =
+                    persistencePort.save(problem)
+
+                optimizationResultPersistencePort
+                    .deleteByPlanningProblemId(id)
+
+                savedProblem
+            }
         }
 
-        require(id == problem.id) {
-            "Planning ID in path and body must match."
-        }
-
-        val savedProblem = persistencePort.save(problem)
-
-        optimizationResultPersistencePort
-            .deleteByPlanningProblemId(id)
-
-        return savedProblem
-    }
-
-    fun delete(id: String): Boolean {
-        if (!persistencePort.existsById(id)) {
-            return false
-        }
-
-        persistencePort.deleteById(id)
-        return true
-    }
+    fun delete(id: String): Boolean =
+        deleteConfiguration(id)
 
     /*
      * Complete planning configuration API.
@@ -73,33 +80,102 @@ class PlanningService(
      * genetic algorithm configuration.
      */
 
-    @Transactional
     fun createConfiguration(
         configuration: PlanningConfiguration
-    ): PlanningConfiguration {
+    ): PlanningConfiguration =
+        operationCoordinator.execute(
+            configuration.problem.id,
+            PlanningOperation.CREATE
+        ) {
+            requireNotNull(
+                transactionTemplate.execute {
+                    val problem = configuration.problem
 
-        val problem = configuration.problem
+                    if (persistencePort.existsById(problem.id)) {
+                        throw PlanningAlreadyExistsException(problem.id)
+                    }
 
-        require(!persistencePort.existsById(problem.id)) {
-            throw PlanningAlreadyExistsException(problem.id)
-        }
+                    val savedProblem =
+                        persistencePort.save(problem)
 
-        val savedProblem =
-            persistencePort.save(problem)
+                    configuration.optimizationConfiguration?.let {
+                        optimizationConfigurationPersistencePort.save(
+                            planningProblemId = problem.id,
+                            configuration = it
+                        )
+                    }
 
-        configuration.optimizationConfiguration?.let {
-            optimizationConfigurationPersistencePort.save(
-                planningProblemId = problem.id,
-                configuration = it
+                    PlanningConfiguration(
+                        problem = savedProblem,
+                        optimizationConfiguration =
+                            configuration.optimizationConfiguration
+                    )
+                }
             )
         }
 
-        return PlanningConfiguration(
-            problem = savedProblem,
-            optimizationConfiguration =
-                configuration.optimizationConfiguration
-        )
-    }
+    fun updateConfiguration(
+        id: String,
+        configuration: PlanningConfiguration
+    ): PlanningConfiguration? =
+        operationCoordinator.execute(
+            id,
+            PlanningOperation.UPDATE
+        ) {
+            transactionTemplate.execute transaction@ {
+                if (!persistencePort.existsById(id)) {
+                    return@transaction null
+                }
+
+                require(id == configuration.problem.id) {
+                    "Planning ID in path and body must match."
+                }
+
+                val savedProblem =
+                    persistencePort.save(configuration.problem)
+
+                optimizationResultPersistencePort
+                    .deleteByPlanningProblemId(id)
+
+                val optimizationConfiguration =
+                    configuration.optimizationConfiguration
+
+                if (optimizationConfiguration != null) {
+                    optimizationConfigurationPersistencePort.save(
+                        planningProblemId = id,
+                        configuration = optimizationConfiguration
+                    )
+                } else {
+                    optimizationConfigurationPersistencePort
+                        .deleteByPlanningProblemId(id)
+                }
+
+                PlanningConfiguration(
+                    problem = savedProblem,
+                    optimizationConfiguration =
+                        optimizationConfiguration
+                )
+            }
+        }
+
+    fun deleteConfiguration(id: String): Boolean =
+        operationCoordinator.execute(
+            id,
+            PlanningOperation.DELETE
+        ) {
+            transactionTemplate.execute transaction@{
+                if (!persistencePort.existsById(id)) {
+                    return@transaction false
+                }
+
+                optimizationConfigurationPersistencePort
+                    .deleteByPlanningProblemId(id)
+
+                persistencePort.deleteById(id)
+
+                true
+            } ?: false
+        }
 
     @Transactional(readOnly = true)
     fun findConfigurationById(
@@ -131,63 +207,4 @@ class PlanningService(
                             .findByPlanningProblemId(problem.id)
                 )
             }
-
-    @Transactional
-    fun updateConfiguration(
-        id: String,
-        configuration: PlanningConfiguration
-    ): PlanningConfiguration? {
-
-        if (!persistencePort.existsById(id)) {
-            return null
-        }
-
-        require(id == configuration.problem.id) {
-            "Planning ID in path and body must match."
-        }
-
-        val savedProblem =
-            persistencePort.save(configuration.problem)
-
-        optimizationResultPersistencePort
-            .deleteByPlanningProblemId(id)
-
-        val optimizationConfiguration =
-            configuration.optimizationConfiguration
-
-        if (optimizationConfiguration != null) {
-            optimizationConfigurationPersistencePort.save(
-                planningProblemId = id,
-                configuration = optimizationConfiguration
-            )
-        } else {
-            optimizationConfigurationPersistencePort
-                .deleteByPlanningProblemId(id)
-        }
-
-        return PlanningConfiguration(
-            problem = savedProblem,
-            optimizationConfiguration = optimizationConfiguration
-        )
-    }
-
-    @Transactional
-    fun deleteConfiguration(id: String): Boolean {
-
-        if (!persistencePort.existsById(id)) {
-            return false
-        }
-
-        /*
-         * Explicit deletion makes the application semantics clear.
-         * The database FK ON DELETE CASCADE remains an additional
-         * safeguard.
-         */
-        optimizationConfigurationPersistencePort
-            .deleteByPlanningProblemId(id)
-
-        persistencePort.deleteById(id)
-
-        return true
-    }
 }

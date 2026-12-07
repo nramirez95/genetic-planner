@@ -2,6 +2,7 @@ package com.geneticplanner.api.planning
 
 import com.geneticplanner.application.port.out.PlanningProblemPersistencePort
 import org.hamcrest.Matchers.containsInAnyOrder
+import org.hamcrest.Matchers.hasItem
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -30,25 +31,24 @@ class PlanningControllerTest {
     @Autowired
     private lateinit var persistencePort: PlanningProblemPersistencePort
 
-    @AfterEach
-    fun cleanUp() {
-        persistencePort.deleteById(PLANNING_ID)
+    @BeforeEach
+    fun setUp() {
+        cleanTestData()
     }
 
-    @BeforeEach
-    fun cleanDatabase() {
-        if (persistencePort.existsById(PLANNING_ID)) {
-            persistencePort.deleteById(PLANNING_ID)
-        }
+    @AfterEach
+    fun cleanUp() {
+        cleanTestData()
+    }
 
-        if (
-            persistencePort.existsById(
-                "planning-with-constraints"
-            )
-        ) {
-            persistencePort.deleteById(
-                "planning-with-constraints"
-            )
+    private fun cleanTestData() {
+        listOf(
+            PLANNING_ID,
+            "planning-with-constraints"
+        ).forEach { id ->
+            if (persistencePort.existsById(id)) {
+                persistencePort.deleteById(id)
+            }
         }
     }
 
@@ -115,7 +115,11 @@ class PlanningControllerTest {
             get("/api/plannings")
         )
             .andExpect(status().isOk)
-            .andExpect(jsonPath("$[0].id").value(PLANNING_ID))
+            .andExpect(jsonPath("$").isArray)
+            .andExpect(
+                jsonPath("$[*].id")
+                    .value(hasItem(PLANNING_ID))
+            )
     }
 
     @Test

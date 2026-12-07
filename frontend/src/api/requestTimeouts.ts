@@ -1,0 +1,7 @@
+export const REQUEST_TIMEOUTS = {
+    DEFAULT: 15_000,
+    PLANNING_WRITE: 30_000,
+    GENERATION_STATUS: 10_000,
+    RESULT: 30_000,
+    GENERATION: 300_000,
+} as const;

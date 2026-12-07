@@ -1,5 +1,7 @@
 package com.geneticplanner.api
 
+import com.geneticplanner.application.PlanningOperation
+import com.geneticplanner.application.PlanningOperationConflictException
 import com.geneticplanner.application.ScheduleGenerationException
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -53,6 +55,29 @@ class ApiExceptionHandlerTest {
             exception.message,
             body.message
         )
+    }
+
+    @Test
+    fun `should return structured 409 for concurrent planning operation`() {
+        val exception = PlanningOperationConflictException(
+            planningId = PLANNING_ID,
+            activeOperation = PlanningOperation.GENERATE
+        )
+
+        val response =
+            handler.handlePlanningOperationConflict(exception)
+
+        assertEquals(
+            HttpStatus.CONFLICT,
+            response.statusCode
+        )
+
+        val body = response.body
+
+        assertNotNull(body)
+        assertEquals(409, body!!.status)
+        assertEquals("Conflict", body.error)
+        assertEquals(exception.message, body.message)
     }
 
     companion object {

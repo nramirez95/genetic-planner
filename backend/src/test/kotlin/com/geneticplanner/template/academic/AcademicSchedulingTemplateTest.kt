@@ -7,6 +7,7 @@ import com.geneticplanner.genetic.GeneticEngine
 import com.geneticplanner.genetic.JeneticsEngine
 import com.geneticplanner.genetic.config.GeneticAlgorithmConfig
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -263,6 +264,359 @@ class AcademicSchedulingTemplateTest {
         assertThrows(IllegalArgumentException::class.java) {
             template.createPlanningProblem(invalidConfig)
         }
+    }
+
+    @Test
+    fun `should infer required capacity from student group size`() {
+        val config = createAcademicConfig()
+
+        val problem = template.createPlanningProblem(
+            config.copy(
+                lessons = listOf(
+                    config.lessons.single().copy(
+                        requiredCapacity = null
+                    )
+                )
+            )
+        )
+
+        assertEquals(
+            25,
+            problem.activities.single().requiredLocationCapacity
+        )
+    }
+
+    @Test
+    fun `should sum sizes of all assigned student groups`() {
+        val config = createAcademicConfig()
+
+        val problem = template.createPlanningProblem(
+            config.copy(
+                studentGroups = config.studentGroups +
+                        AcademicStudentGroup(
+                            id = "group-b",
+                            name = "Group B",
+                            size = 15
+                        ),
+                lessons = listOf(
+                    config.lessons.single().copy(
+                        studentGroupIds = setOf("group-a", "group-b"),
+                        requiredCapacity = null
+                    )
+                )
+            )
+        )
+
+        assertEquals(
+            40,
+            problem.activities.single().requiredLocationCapacity
+        )
+    }
+
+    @Test
+    fun `should preserve explicit capacity above group size`() {
+        val config = createAcademicConfig()
+
+        val problem = template.createPlanningProblem(
+            config.copy(
+                lessons = listOf(
+                    config.lessons.single().copy(
+                        requiredCapacity = 40
+                    )
+                )
+            )
+        )
+
+        assertEquals(
+            40,
+            problem.activities.single().requiredLocationCapacity
+        )
+    }
+
+    @Test
+    fun `should not allow explicit capacity below group size`() {
+        val config = createAcademicConfig()
+
+        val problem = template.createPlanningProblem(
+            config.copy(
+                lessons = listOf(
+                    config.lessons.single().copy(
+                        requiredCapacity = 15
+                    )
+                )
+            )
+        )
+
+        assertEquals(
+            25,
+            problem.activities.single().requiredLocationCapacity
+        )
+    }
+
+    @Test
+    fun `should use known group sizes when other sizes are unknown`() {
+        val config = createAcademicConfig()
+
+        val problem = template.createPlanningProblem(
+            config.copy(
+                studentGroups = config.studentGroups +
+                        AcademicStudentGroup(
+                            id = "group-b",
+                            name = "Group B",
+                            size = null
+                        ),
+                lessons = listOf(
+                    config.lessons.single().copy(
+                        studentGroupIds = setOf("group-a", "group-b"),
+                        requiredCapacity = null
+                    )
+                )
+            )
+        )
+
+        assertEquals(
+            25,
+            problem.activities.single().requiredLocationCapacity
+        )
+    }
+
+    @Test
+    fun `should preserve unknown capacity when group sizes are unknown`() {
+        val config = createAcademicConfig()
+
+        val problem = template.createPlanningProblem(
+            config.copy(
+                studentGroups = config.studentGroups.map {
+                    it.copy(size = null)
+                },
+                lessons = listOf(
+                    config.lessons.single().copy(
+                        requiredCapacity = null
+                    )
+                )
+            )
+        )
+
+        assertEquals(
+            null,
+            problem.activities.single().requiredLocationCapacity
+        )
+    }
+
+    @Test
+    fun `should use explicit capacity when group sizes are unknown`() {
+        val config = createAcademicConfig()
+
+        val problem = template.createPlanningProblem(
+            config.copy(
+                studentGroups = config.studentGroups.map {
+                    it.copy(size = null)
+                },
+                lessons = listOf(
+                    config.lessons.single().copy(
+                        requiredCapacity = 30
+                    )
+                )
+            )
+        )
+
+        assertEquals(
+            30,
+            problem.activities.single().requiredLocationCapacity
+        )
+    }
+
+    @Test
+    fun `should preserve explicit capacity for lessons without groups`() {
+        val config = createAcademicConfig()
+
+        val problem = template.createPlanningProblem(
+            config.copy(
+                lessons = listOf(
+                    config.lessons.single().copy(
+                        studentGroupIds = emptySet(),
+                        requiredCapacity = 20
+                    )
+                )
+            )
+        )
+
+        assertEquals(
+            20,
+            problem.activities.single().requiredLocationCapacity
+        )
+    }
+
+    @Test
+    fun `should preserve unknown capacity for lessons without groups`() {
+        val config = createAcademicConfig()
+
+        val problem = template.createPlanningProblem(
+            config.copy(
+                lessons = listOf(
+                    config.lessons.single().copy(
+                        studentGroupIds = emptySet(),
+                        requiredCapacity = null
+                    )
+                )
+            )
+        )
+
+        assertEquals(
+            null,
+            problem.activities.single().requiredLocationCapacity
+        )
+    }
+
+    @Test
+    fun `should preserve zero student group capacity`() {
+        val config = createAcademicConfig()
+
+        val problem = template.createPlanningProblem(
+            config.copy(
+                studentGroups = config.studentGroups.map {
+                    it.copy(size = 0)
+                },
+                lessons = listOf(
+                    config.lessons.single().copy(
+                        requiredCapacity = null
+                    )
+                )
+            )
+        )
+
+        assertEquals(
+            0,
+            problem.activities.single().requiredLocationCapacity
+        )
+    }
+
+    @Test
+    fun `should reject inferred capacity exceeding supported maximum`() {
+        val config = createAcademicConfig()
+
+        val invalidConfig = config.copy(
+            studentGroups = config.studentGroups +
+                    AcademicStudentGroup(
+                        id = "group-b",
+                        name = "Group B",
+                        size = Int.MAX_VALUE
+                    ),
+            lessons = listOf(
+                config.lessons.single().copy(
+                    studentGroupIds = setOf("group-a", "group-b"),
+                    requiredCapacity = null
+                )
+            )
+        )
+
+        assertThrows(IllegalArgumentException::class.java) {
+            template.createPlanningProblem(invalidConfig)
+        }
+    }
+
+    @Test
+    fun `should generate non feasible schedule when classroom is too small`() {
+        val academicConfig = createAcademicConfig()
+
+        val problem = template.createPlanningProblem(
+            academicConfig.copy(
+                lessons = listOf(
+                    academicConfig.lessons.single().copy(
+                        requiredCapacity = null
+                    )
+                ),
+                classrooms = academicConfig.classrooms.map {
+                    it.copy(capacity = 15)
+                }
+            )
+        )
+
+        val engine: GeneticEngine = JeneticsEngine()
+
+        val result = engine.optimize(
+            problem = problem,
+            config = GeneticAlgorithmConfig(
+                populationSize = 20,
+                generationLimit = 10,
+                mutationProbability = 0.1,
+                crossoverProbability = 0.8,
+                eliteCount = 2,
+                randomSeed = 42L
+            )
+        )
+
+        val capacityConstraint = problem.constraints
+            .filterIsInstance<LocationCapacityConstraint>()
+            .single()
+
+        val evaluation = capacityConstraint.evaluate(
+            result.schedule
+        )
+
+        assertEquals(
+            25,
+            problem.activities.single().requiredLocationCapacity
+        )
+
+        assertEquals(
+            1,
+            evaluation.violationDetails.size
+        )
+
+        assertEquals(
+            10.0,
+            evaluation.violationDetails.single().penalty
+        )
+
+        assertFalse(evaluation.violationDetails.isEmpty())
+    }
+
+    @Test
+    fun `should satisfy inferred capacity when classroom is large enough`() {
+        val academicConfig = createAcademicConfig()
+
+        val problem = template.createPlanningProblem(
+            academicConfig.copy(
+                lessons = listOf(
+                    academicConfig.lessons.single().copy(
+                        requiredCapacity = null
+                    )
+                ),
+                classrooms = academicConfig.classrooms.map {
+                    it.copy(capacity = 25)
+                }
+            )
+        )
+
+        val engine: GeneticEngine = JeneticsEngine()
+
+        val result = engine.optimize(
+            problem = problem,
+            config = GeneticAlgorithmConfig(
+                populationSize = 20,
+                generationLimit = 10,
+                mutationProbability = 0.1,
+                crossoverProbability = 0.8,
+                eliteCount = 2,
+                randomSeed = 42L
+            )
+        )
+
+        val capacityConstraint = problem.constraints
+            .filterIsInstance<LocationCapacityConstraint>()
+            .single()
+
+        val evaluation = capacityConstraint.evaluate(
+            result.schedule
+        )
+
+        assertEquals(
+            25,
+            problem.activities.single().requiredLocationCapacity
+        )
+
+        assertTrue(evaluation.violationDetails.isEmpty())
     }
 
     private fun createAcademicConfig(): AcademicSchedulingConfig =

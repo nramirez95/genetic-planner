@@ -41,6 +41,9 @@ class ScheduleGenerationServiceTest {
     private lateinit var optimizationResultMapper:
             OptimizationResultMapper
 
+    private lateinit var operationCoordinator:
+            PlanningOperationCoordinator
+
     @BeforeEach
     fun setUp() {
         planningPersistence =
@@ -58,6 +61,9 @@ class ScheduleGenerationServiceTest {
         geneticEngine =
             FakeGeneticEngine()
 
+        operationCoordinator =
+            PlanningOperationCoordinator()
+
         service =
             ScheduleGenerationService(
                 planningProblemPersistencePort =
@@ -71,7 +77,9 @@ class ScheduleGenerationServiceTest {
                 optimizationResultPersistencePort =
                     optimizationResultPersistence,
                 optimizationResultMapper =
-                    optimizationResultMapper
+                    optimizationResultMapper,
+                operationCoordinator =
+                    operationCoordinator
             )
     }
 
@@ -317,6 +325,137 @@ class ScheduleGenerationServiceTest {
         )
     }
 
+    @Test
+    fun `should execute initial generation only once`() {
+        planningPersistence.problem = validProblem()
+        geneticEngine.result = createOptimizationResult()
+
+        service.generateInitial(PLANNING_ID)
+        service.generateInitial(PLANNING_ID)
+
+        assertEquals(1, geneticEngine.optimizationCount)
+        assertTrue(optimizationResultPersistence.saveCalled)
+    }
+
+    @Test
+    fun `should preserve explicit regeneration behavior`() {
+        planningPersistence.problem = validProblem()
+        geneticEngine.result = createOptimizationResult()
+
+        service.generate(PLANNING_ID)
+        service.generate(PLANNING_ID)
+
+        assertEquals(2, geneticEngine.optimizationCount)
+    }
+
+    @Test
+    fun `should reject concurrent generation`() {
+        planningPersistence.problem = validProblem()
+
+        operationCoordinator.execute(
+            PLANNING_ID,
+            PlanningOperation.GENERATE
+        ) {
+            assertThrows(
+                PlanningOperationConflictException::class.java
+            ) {
+                service.generateInitial(PLANNING_ID)
+            }
+        }
+
+        assertFalse(geneticEngine.optimizeCalled)
+    }
+
+    @Test
+    fun `should allow retry after failed initial generation`() {
+        planningPersistence.problem = validProblem()
+
+        geneticEngine.exception =
+            IllegalStateException("Engine failure")
+
+        assertThrows(ScheduleGenerationException::class.java) {
+            service.generateInitial(PLANNING_ID)
+        }
+
+        assertEquals(
+            GenerationStatus.NOT_STARTED,
+            service.getStatus(PLANNING_ID)
+        )
+
+        geneticEngine.exception = null
+        geneticEngine.result = createOptimizationResult()
+
+        service.generateInitial(PLANNING_ID)
+
+        assertEquals(2, geneticEngine.optimizationCount)
+
+        assertEquals(
+            GenerationStatus.COMPLETED,
+            service.getStatus(PLANNING_ID)
+        )
+    }
+
+    @Test
+    fun `should report missing planning`() {
+        assertEquals(
+            GenerationStatus.NOT_FOUND,
+            service.getStatus(PLANNING_ID)
+        )
+    }
+
+    @Test
+    fun `should report planning without result`() {
+        planningPersistence.problem = validProblem()
+
+        assertEquals(
+            GenerationStatus.NOT_STARTED,
+            service.getStatus(PLANNING_ID)
+        )
+    }
+
+    @Test
+    fun `should report running optimization`() {
+        planningPersistence.problem = validProblem()
+
+        operationCoordinator.execute(
+            PLANNING_ID,
+            PlanningOperation.GENERATE
+        ) {
+            assertEquals(
+                GenerationStatus.RUNNING,
+                service.getStatus(PLANNING_ID)
+            )
+        }
+    }
+
+    @Test
+    fun `should report busy planning during update`() {
+        planningPersistence.problem = validProblem()
+
+        operationCoordinator.execute(
+            PLANNING_ID,
+            PlanningOperation.UPDATE
+        ) {
+            assertEquals(
+                GenerationStatus.BUSY,
+                service.getStatus(PLANNING_ID)
+            )
+        }
+    }
+
+    @Test
+    fun `should report completed optimization`() {
+        planningPersistence.problem = validProblem()
+        geneticEngine.result = createOptimizationResult()
+
+        service.generateInitial(PLANNING_ID)
+
+        assertEquals(
+            GenerationStatus.COMPLETED,
+            service.getStatus(PLANNING_ID)
+        )
+    }
+
     private fun validProblem(): PlanningProblem =
         TrivialDataset.create()
             .copy(
@@ -435,12 +574,15 @@ class ScheduleGenerationServiceTest {
                 RuntimeException? =
             null
 
+        var optimizationCount: Int = 0
+
         override fun optimize(
             problem: PlanningProblem,
             config: GeneticAlgorithmConfig
         ): OptimizationResult {
 
             optimizeCalled = true
+            optimizationCount++
             receivedProblem = problem
             receivedConfig = config
 
