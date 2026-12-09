@@ -12,6 +12,8 @@ import com.geneticplanner.domain.constraint.hard.RequiredResourceConstraint
 import com.geneticplanner.domain.constraint.soft.BalancedWorkloadConstraint
 import com.geneticplanner.domain.constraint.soft.MaxConsecutiveConstraint
 import com.geneticplanner.domain.constraint.soft.PreferredTimeSlotConstraint
+import com.geneticplanner.domain.validation.requireConfiguration
+import com.geneticplanner.domain.validation.requireConfigurationNotNull
 import org.springframework.stereotype.Component
 
 @Component
@@ -46,7 +48,7 @@ class ConstraintApiMapper {
                     name = request.name,
                     weight = request.weight,
                     availableTimeSlotIdsByResourceId =
-                        requireNotNull(
+                        requireConfigurationNotNull(
                             request.availableTimeSlotIdsByResourceId
                         ) {
                             "Constraint '${request.id}' requires " +
@@ -78,7 +80,7 @@ class ConstraintApiMapper {
                     name = request.name,
                     weight = request.weight,
                     preferredTimeSlotIdsByActivityId =
-                        requireNotNull(
+                        requireConfigurationNotNull(
                             request.preferredTimeSlotIdsByActivityId
                         ) {
                             "Constraint '${request.id}' requires " +
@@ -92,7 +94,7 @@ class ConstraintApiMapper {
                     name = request.name,
                     weight = request.weight,
                     maxConsecutive =
-                        requireNotNull(request.maxConsecutive) {
+                        requireConfigurationNotNull(request.maxConsecutive) {
                             "Constraint '${request.id}' requires " +
                                     "'maxConsecutive'."
                         },
@@ -105,12 +107,12 @@ class ConstraintApiMapper {
                     name = request.name,
                     weight = request.weight,
                     resourceIds =
-                        requireNotNull(request.resourceIds) {
+                        requireConfigurationNotNull(request.resourceIds) {
                             "Constraint '${request.id}' requires " +
                                     "'resourceIds'."
                         },
                     allowedDifference =
-                        requireNotNull(request.allowedDifference) {
+                        requireConfigurationNotNull(request.allowedDifference) {
                             "Constraint '${request.id}' requires " +
                                     "'allowedDifference'."
                         }
@@ -190,13 +192,13 @@ class ConstraintApiMapper {
             ConstraintKeyRequest.AVAILABILITY -> {
                 request.availableTimeSlotIdsByResourceId
                     ?.forEach { (resourceId, availableTimeSlotIds) ->
-                        require(resourceId in resourceIds) {
+                        requireConfiguration(resourceId in resourceIds) {
                             "Constraint '${request.id}' references " +
                                     "unknown resource '$resourceId'."
                         }
 
                         availableTimeSlotIds.forEach { timeSlotId ->
-                            require(timeSlotId in timeSlotIds) {
+                            requireConfiguration(timeSlotId in timeSlotIds) {
                                 "Constraint '${request.id}' references " +
                                         "unknown time slot '$timeSlotId'."
                             }
@@ -207,13 +209,13 @@ class ConstraintApiMapper {
             ConstraintKeyRequest.PREFERRED_TIME_SLOT -> {
                 request.preferredTimeSlotIdsByActivityId
                     ?.forEach { (activityId, preferredTimeSlotIds) ->
-                        require(activityId in activityIds) {
+                        requireConfiguration(activityId in activityIds) {
                             "Constraint '${request.id}' references " +
                                     "unknown activity '$activityId'."
                         }
 
                         preferredTimeSlotIds.forEach { timeSlotId ->
-                            require(timeSlotId in timeSlotIds) {
+                            requireConfiguration(timeSlotId in timeSlotIds) {
                                 "Constraint '${request.id}' references " +
                                         "unknown time slot '$timeSlotId'."
                             }
@@ -223,7 +225,7 @@ class ConstraintApiMapper {
 
             ConstraintKeyRequest.BALANCED_WORKLOAD -> {
                 request.resourceIds?.forEach { resourceId ->
-                    require(resourceId in resourceIds) {
+                    requireConfiguration(resourceId in resourceIds) {
                         "Constraint '${request.id}' references " +
                                 "unknown resource '$resourceId'."
                     }

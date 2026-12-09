@@ -8,7 +8,10 @@ import com.geneticplanner.domain.Resource
 import com.geneticplanner.domain.ResourceRequirement
 import com.geneticplanner.domain.ResourceType
 import com.geneticplanner.domain.TimeSlot
+import com.geneticplanner.domain.constraint.hard.AvailabilityConstraint
 import com.geneticplanner.domain.constraint.hard.NoOverlapConstraint
+import com.geneticplanner.domain.constraint.soft.BalancedWorkloadConstraint
+import com.geneticplanner.domain.constraint.soft.PreferredTimeSlotConstraint
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -641,6 +644,342 @@ class ProblemValidatorTest {
         )
 
         assertTrue(validator.validate(problem).isValid)
+    }
+
+    @Test
+    fun `complete problem passes structural validation`() {
+        assertTrue(
+            validator.validateStructure(validProblem()).isValid
+        )
+    }
+
+    @Test
+    fun `planning without activities is structurally valid`() {
+        val problem = validProblem().copy(
+            activities = emptyList()
+        )
+
+        assertTrue(validator.validateStructure(problem).isValid)
+        assertFalse(validator.validate(problem).isValid)
+    }
+
+    @Test
+    fun `insufficient candidates do not prevent saving configuration`() {
+        val original = validProblem()
+        val activity = original.activities.first()
+
+        val problem = original.copy(
+            activities = listOf(
+                activity.copy(
+                    resourceRequirements = listOf(
+                        activity.resourceRequirements.first().copy(
+                            quantity = 2
+                        )
+                    )
+                )
+            )
+        )
+
+        assertTrue(validator.validateStructure(problem).isValid)
+
+        assertTrue(
+            validator.validate(problem).errors.any {
+                it.code ==
+                        ValidationErrorCode.INSUFFICIENT_CANDIDATE_RESOURCES
+            }
+        )
+    }
+
+    @Test
+    fun `empty allowed time slots do not prevent saving configuration`() {
+        val original = validProblem()
+
+        val problem = original.copy(
+            activities = listOf(
+                original.activities.first().copy(
+                    allowedTimeSlotIds = emptySet()
+                )
+            )
+        )
+
+        assertTrue(validator.validateStructure(problem).isValid)
+
+        assertTrue(
+            validator.validate(problem).errors.any {
+                it.code == ValidationErrorCode.NO_POSSIBLE_TIME_SLOT
+            }
+        )
+    }
+
+    @Test
+    fun `empty allowed locations do not prevent saving configuration`() {
+        val original = validProblem()
+
+        val problem = original.copy(
+            activities = listOf(
+                original.activities.first().copy(
+                    allowedLocationIds = emptySet()
+                )
+            )
+        )
+
+        assertTrue(validator.validateStructure(problem).isValid)
+
+        assertTrue(
+            validator.validate(problem).errors.any {
+                it.code == ValidationErrorCode.NO_POSSIBLE_LOCATION
+            }
+        )
+    }
+
+    @Test
+    fun `unknown allowed time slot prevents saving configuration`() {
+        val original = validProblem()
+
+        val problem = original.copy(
+            activities = listOf(
+                original.activities.first().copy(
+                    allowedTimeSlotIds = setOf("unknown-slot")
+                )
+            )
+        )
+
+        val result = validator.validateStructure(problem)
+
+        assertFalse(result.isValid)
+        assertTrue(
+            result.errors.any {
+                it.code == ValidationErrorCode.UNKNOWN_TIME_SLOT
+            }
+        )
+    }
+
+    @Test
+    fun `duplicate identifiers prevent saving configuration`() {
+        val original = validProblem()
+
+        val problem = original.copy(
+            resources = original.resources + original.resources.first()
+        )
+
+        val result = validator.validateStructure(problem)
+
+        assertFalse(result.isValid)
+        assertTrue(
+            result.errors.any {
+                it.code == ValidationErrorCode.DUPLICATE_ID
+            }
+        )
+    }
+
+    @Test
+    fun `availability rejects unknown resource references`() {
+        val problem = validProblem().copy(
+            constraints = listOf(
+                AvailabilityConstraint(
+                    id = "availability-1",
+                    name = "Availability",
+                    weight = 1000.0,
+                    availableTimeSlotIdsByResourceId = mapOf(
+                        "unknown-resource" to setOf("slot-1")
+                    )
+                )
+            )
+        )
+
+        val result = validator.validateStructure(problem)
+
+        assertFalse(result.isValid)
+        assertTrue(
+            result.errors.any {
+                it.code == ValidationErrorCode.UNKNOWN_RESOURCE &&
+                        it.entityType == "Constraint" &&
+                        it.entityId == "availability-1" &&
+                        it.field == "availableTimeSlotIdsByResourceId"
+            }
+        )
+    }
+
+    @Test
+    fun `availability rejects unknown time slot references`() {
+        val problem = validProblem().copy(
+            constraints = listOf(
+                AvailabilityConstraint(
+                    id = "availability-1",
+                    name = "Availability",
+                    weight = 1000.0,
+                    availableTimeSlotIdsByResourceId = mapOf(
+                        "teacher-1" to setOf("unknown-slot")
+                    )
+                )
+            )
+        )
+
+        assertTrue(
+            validator.validateStructure(problem).errors.any {
+                it.code == ValidationErrorCode.UNKNOWN_TIME_SLOT &&
+                        it.entityId == "availability-1"
+            }
+        )
+    }
+
+    @Test
+    fun `empty resource availability is structurally valid`() {
+        val problem = validProblem().copy(
+            constraints = listOf(
+                AvailabilityConstraint(
+                    id = "availability-1",
+                    name = "Availability",
+                    weight = 1000.0,
+                    availableTimeSlotIdsByResourceId = mapOf(
+                        "teacher-1" to emptySet()
+                    )
+                )
+            )
+        )
+
+        assertTrue(validator.validateStructure(problem).isValid)
+        assertTrue(validator.validate(problem).isValid)
+    }
+
+    @Test
+    fun `preferred time slot rejects unknown activity references`() {
+        val problem = validProblem().copy(
+            constraints = listOf(
+                PreferredTimeSlotConstraint(
+                    id = "preferred-1",
+                    name = "Preferred time slot",
+                    weight = 10.0,
+                    preferredTimeSlotIdsByActivityId = mapOf(
+                        "unknown-activity" to setOf("slot-1")
+                    )
+                )
+            )
+        )
+
+        assertTrue(
+            validator.validateStructure(problem).errors.any {
+                it.code == ValidationErrorCode.UNKNOWN_ACTIVITY &&
+                        it.entityId == "preferred-1" &&
+                        it.field == "preferredTimeSlotIdsByActivityId"
+            }
+        )
+    }
+
+    @Test
+    fun `preferred time slot rejects unknown time slot references`() {
+        val problem = validProblem().copy(
+            constraints = listOf(
+                PreferredTimeSlotConstraint(
+                    id = "preferred-1",
+                    name = "Preferred time slot",
+                    weight = 10.0,
+                    preferredTimeSlotIdsByActivityId = mapOf(
+                        "math-session-1" to setOf("unknown-slot")
+                    )
+                )
+            )
+        )
+
+        assertTrue(
+            validator.validateStructure(problem).errors.any {
+                it.code == ValidationErrorCode.UNKNOWN_TIME_SLOT &&
+                        it.entityId == "preferred-1"
+            }
+        )
+    }
+
+    @Test
+    fun `balanced workload rejects unknown resource references`() {
+        val problem = validProblem().copy(
+            constraints = listOf(
+                BalancedWorkloadConstraint(
+                    id = "workload-1",
+                    name = "Balanced workload",
+                    weight = 10.0,
+                    resourceIds = setOf(
+                        "teacher-1",
+                        "unknown-resource"
+                    ),
+                    allowedDifference = 1
+                )
+            )
+        )
+
+        assertTrue(
+            validator.validateStructure(problem).errors.any {
+                it.code == ValidationErrorCode.UNKNOWN_RESOURCE &&
+                        it.entityId == "workload-1" &&
+                        it.field == "resourceIds"
+            }
+        )
+    }
+
+    @Test
+    fun `valid constraint references pass complete validation`() {
+        val original = validProblem()
+
+        val secondTeacher = original.resources.first().copy(
+            id = "teacher-2",
+            name = "Teacher 2"
+        )
+
+        val problem = original.copy(
+            resources = original.resources + secondTeacher,
+            constraints = listOf(
+                AvailabilityConstraint(
+                    id = "availability-1",
+                    name = "Availability",
+                    weight = 1000.0,
+                    availableTimeSlotIdsByResourceId = mapOf(
+                        "teacher-1" to setOf("slot-1")
+                    )
+                ),
+                PreferredTimeSlotConstraint(
+                    id = "preferred-1",
+                    name = "Preferred time slot",
+                    weight = 10.0,
+                    preferredTimeSlotIdsByActivityId = mapOf(
+                        "math-session-1" to setOf("slot-1")
+                    )
+                ),
+                BalancedWorkloadConstraint(
+                    id = "workload-1",
+                    name = "Balanced workload",
+                    weight = 10.0,
+                    resourceIds = setOf("teacher-1", "teacher-2"),
+                    allowedDifference = 1
+                )
+            )
+        )
+
+        assertTrue(validator.validateStructure(problem).isValid)
+        assertTrue(validator.validate(problem).isValid)
+    }
+
+    @Test
+    fun `complete validation also rejects invalid constraint references`() {
+        val problem = validProblem().copy(
+            constraints = listOf(
+                PreferredTimeSlotConstraint(
+                    id = "preferred-1",
+                    name = "Preferred time slot",
+                    weight = 10.0,
+                    preferredTimeSlotIdsByActivityId = mapOf(
+                        "unknown-activity" to setOf("slot-1")
+                    )
+                )
+            )
+        )
+
+        val result = validator.validate(problem)
+
+        assertFalse(result.isValid)
+        assertTrue(
+            result.errors.any {
+                it.code == ValidationErrorCode.UNKNOWN_ACTIVITY
+            }
+        )
     }
 
     private fun validProblem(): PlanningProblem {

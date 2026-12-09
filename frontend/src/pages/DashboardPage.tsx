@@ -11,6 +11,19 @@ import {
     Typography,
 } from '@mui/material';
 
+import { parseApiError } from '../api/errors/apiError';
+import { planningsApi } from '../features/plannings/api/planningsApi';
+
+import { useQueryClient } from '@tanstack/react-query';
+
+import {
+    planningQueryKeys,
+} from '../features/plannings/hooks/usePlannings';
+
+import {
+    resultQueryKeys,
+} from '../features/results/hooks/usePlanningResult';
+
 import {
     AddOutlined,
     CalendarMonthOutlined,
@@ -40,6 +53,24 @@ export default function DashboardPage() {
 
     const deletePlanning = useDeletePlanning();
 
+    const queryClient = useQueryClient();
+
+    const [isCheckingDeletion, setIsCheckingDeletion] =
+        useState(false);
+
+    const [deletionCheckMessage, setDeletionCheckMessage] =
+        useState<string | null>(null);
+
+    const deletionFailure = deletePlanning.isError
+        ? parseApiError(deletePlanning.error)
+        : null;
+
+    const requiresDeletionCheck =
+        deletionFailure?.outcomeUnknown ?? false;
+
+    const isDeletionBusy =
+        deletePlanning.isPending || isCheckingDeletion;
+
     const [planningToDelete, setPlanningToDelete] =
         useState<PlanningSummary | null>(null);
 
@@ -63,30 +94,101 @@ export default function DashboardPage() {
 
     const handleDeleteRequest = (planning: PlanningSummary) => {
         deletePlanning.reset();
+        setDeletionCheckMessage(null);
         setPlanningToDelete(planning);
     };
 
     const handleDeleteCancel = () => {
-        if (deletePlanning.isPending) {
+        if (isDeletionBusy) {
             return;
         }
 
         setPlanningToDelete(null);
+        setDeletionCheckMessage(null);
         deletePlanning.reset();
+
+        void refetch();
+    };
+
+    const completeDeletion = () => {
+        setPlanningToDelete(null);
+        setDeletionCheckMessage(null);
+        deletePlanning.reset();
+        setNotification('Planning deleted successfully.');
     };
 
     const handleDeleteConfirm = async () => {
-        if (!planningToDelete || deletePlanning.isPending) {
+        if (
+            !planningToDelete ||
+            isDeletionBusy ||
+            requiresDeletionCheck
+        ) {
             return;
         }
 
+        setDeletionCheckMessage(null);
+
         try {
             await deletePlanning.mutateAsync(planningToDelete.id);
-
-            setPlanningToDelete(null);
-            setNotification('Planning deleted successfully.');
+            completeDeletion();
         } catch {
             // The mutation exposes the error to the dialog.
+        }
+    };
+
+    const handleCheckDeletion = async () => {
+        if (!planningToDelete || isDeletionBusy) {
+            return;
+        }
+
+        const id = planningToDelete.id;
+
+        setIsCheckingDeletion(true);
+        setDeletionCheckMessage(null);
+
+        try {
+            await planningsApi.getById(id);
+
+            deletePlanning.reset();
+
+            setDeletionCheckMessage(
+                'The planning still exists. You can try deleting it again.',
+            );
+        } catch (error) {
+            const failure = parseApiError(error);
+
+            if (failure.status === 404) {
+                queryClient.setQueryData<PlanningSummary[]>(
+                    planningQueryKeys.all,
+                    (current) =>
+                        current?.filter(
+                            (planning) => planning.id !== id,
+                        ),
+                );
+
+                queryClient.removeQueries({
+                    queryKey: planningQueryKeys.detail(id),
+                    exact: true,
+                });
+
+                queryClient.removeQueries({
+                    queryKey: resultQueryKeys.detail(id),
+                    exact: true,
+                });
+
+                completeDeletion();
+
+                void queryClient.invalidateQueries({
+                    queryKey: planningQueryKeys.all,
+                });
+            } else {
+                setDeletionCheckMessage(
+                    'The deletion status could not be confirmed. ' +
+                    'Please check your connection and try again.',
+                );
+            }
+        } finally {
+            setIsCheckingDeletion(false);
         }
     };
 
@@ -94,8 +196,14 @@ export default function DashboardPage() {
         void refetch();
     };
 
-    const deleteError = deletePlanning.isError
-        ? 'We could not delete this planning. Please try again.'
+    const deleteError = deletionFailure
+        ? deletionFailure.outcomeUnknown
+            ? 'The deletion outcome could not be confirmed. ' +
+            'Check whether the planning still exists before trying again.'
+            : deletionFailure.status === 409
+                ? 'Another operation is in progress for this planning. ' +
+                'Please wait and try again.'
+                : 'We could not delete this planning. Please try again.'
         : null;
 
     return (
@@ -183,10 +291,16 @@ export default function DashboardPage() {
             <DeletePlanningDialog
                 planning={planningToDelete}
                 isDeleting={deletePlanning.isPending}
+                isChecking={isCheckingDeletion}
+                requiresCheck={requiresDeletionCheck}
                 error={deleteError}
+                statusMessage={deletionCheckMessage}
                 onClose={handleDeleteCancel}
                 onConfirm={() => {
                     void handleDeleteConfirm();
+                }}
+                onCheck={() => {
+                    void handleCheckDeletion();
                 }}
             />
 

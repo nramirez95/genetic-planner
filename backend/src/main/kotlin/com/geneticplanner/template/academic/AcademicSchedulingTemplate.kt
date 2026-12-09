@@ -12,6 +12,7 @@ import com.geneticplanner.domain.constraint.Constraint
 import com.geneticplanner.domain.constraint.hard.LocationCapacityConstraint
 import com.geneticplanner.domain.constraint.hard.NoOverlapConstraint
 import com.geneticplanner.domain.constraint.hard.RequiredResourceConstraint
+import com.geneticplanner.domain.validation.requireConfiguration
 import org.springframework.stereotype.Component
 
 @Component
@@ -84,7 +85,7 @@ class AcademicSchedulingTemplate {
             config.teachers.map { it.id } +
                     config.studentGroups.map { it.id }
 
-        require(resourceIds.size == resourceIds.toSet().size) {
+        requireConfiguration(resourceIds.size == resourceIds.toSet().size) {
             "Teacher and student group IDs must be unique across academic resources."
         }
 
@@ -101,11 +102,11 @@ class AcademicSchedulingTemplate {
             config.teachingPeriods.map { it.id }.toSet()
 
         config.lessons.forEach { lesson ->
-            require(teacherIds.containsAll(lesson.teacherIds)) {
+            requireConfiguration(teacherIds.containsAll(lesson.teacherIds)) {
                 "Lesson '${lesson.id}' references unknown teachers."
             }
 
-            require(
+            requireConfiguration(
                 studentGroupIds.containsAll(
                     lesson.studentGroupIds
                 )
@@ -114,13 +115,13 @@ class AcademicSchedulingTemplate {
             }
 
             lesson.allowedClassroomIds?.let { allowedIds ->
-                require(classroomIds.containsAll(allowedIds)) {
+                requireConfiguration(classroomIds.containsAll(allowedIds)) {
                     "Lesson '${lesson.id}' references unknown classrooms."
                 }
             }
 
             lesson.allowedTeachingPeriodIds?.let { allowedIds ->
-                require(teachingPeriodIds.containsAll(allowedIds)) {
+                requireConfiguration(teachingPeriodIds.containsAll(allowedIds)) {
                     "Lesson '${lesson.id}' references unknown teaching periods."
                 }
             }
@@ -131,7 +132,7 @@ class AcademicSchedulingTemplate {
         values: List<String>,
         type: String
     ) {
-        require(values.size == values.toSet().size) {
+        requireConfiguration(values.size == values.toSet().size) {
             "Academic configuration contains duplicate $type IDs."
         }
     }
@@ -297,7 +298,7 @@ class AcademicSchedulingTemplate {
                     it.toLong()
                 }
 
-                require(total <= Int.MAX_VALUE.toLong()) {
+                requireConfiguration(total <= Int.MAX_VALUE.toLong()) {
                     "Lesson '${lesson.id}' requires a capacity " +
                             "greater than the supported maximum."
                 }

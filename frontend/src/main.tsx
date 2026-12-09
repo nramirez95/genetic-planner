@@ -14,12 +14,36 @@ import {
 
 import App from './App';
 import theme from './theme/theme';
+import {parseApiError} from "./api/errors/apiError.ts";
+import {ApplicationErrorBoundary} from "./components/errors/ApplicationErrorBoundary.tsx";
 
 const queryClient = new QueryClient({
     defaultOptions: {
         queries: {
-            retry: 1,
+            networkMode: 'always',
+
+            retry: (failureCount, error) => {
+                const { status } = parseApiError(error);
+
+                if (
+                    status !== null &&
+                    status >= 400 &&
+                    status < 500 &&
+                    status !== 408 &&
+                    status !== 429
+                ) {
+                    return false;
+                }
+
+                return failureCount < 1;
+            },
+
             refetchOnWindowFocus: false,
+        },
+
+        mutations: {
+            networkMode: 'always',
+            retry: false,
         },
     },
 });
@@ -31,9 +55,13 @@ ReactDOM.createRoot(
         <QueryClientProvider client={queryClient}>
             <ThemeProvider theme={theme}>
                 <CssBaseline />
-                <BrowserRouter>
-                    <App />
-                </BrowserRouter>
+
+                <ApplicationErrorBoundary>
+                    <BrowserRouter>
+                        <App />
+                    </BrowserRouter>
+                </ApplicationErrorBoundary>
+
             </ThemeProvider>
         </QueryClientProvider>
     </React.StrictMode>,

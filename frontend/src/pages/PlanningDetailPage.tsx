@@ -22,6 +22,7 @@ import {
 import { usePlanning } from '../features/plannings/hooks/usePlannings';
 
 import styles from './PlanningDetailPage.module.css';
+import {parseApiError} from "../api/errors/apiError.ts";
 
 function formatDate(value: string): string {
     const date = value.split('T')[0];
@@ -42,6 +43,7 @@ export default function PlanningDetailPage() {
         data: planning,
         isPending,
         isError,
+        error,
         refetch,
     } = usePlanning(id ?? '');
 
@@ -65,11 +67,17 @@ export default function PlanningDetailPage() {
     }
 
     if (isError || !planning) {
+        const failure = parseApiError(error);
+        const notFound = failure.status === 404;
+
         return (
             <Stack spacing={2}>
-                <Alert severity="error">
-                    We couldn't load this planning.
-                    It may have been deleted or is temporarily unavailable.
+                <Alert severity={notFound ? 'info' : 'error'}>
+                    {notFound
+                        ? 'This planning could not be found. ' +
+                        'It may have been deleted.'
+                        : "We couldn't load this planning. " +
+                        'Please check your connection and try again.'}
                 </Alert>
 
                 <Stack direction="row" spacing={2}>
@@ -81,13 +89,15 @@ export default function PlanningDetailPage() {
                         Back to Dashboard
                     </Button>
 
-                    <Button
-                        variant="contained"
-                        startIcon={<RefreshOutlined />}
-                        onClick={() => void refetch()}
-                    >
-                        Retry
-                    </Button>
+                    {!notFound && (
+                        <Button
+                            variant="contained"
+                            startIcon={<RefreshOutlined />}
+                            onClick={() => void refetch()}
+                        >
+                            Retry
+                        </Button>
+                    )}
                 </Stack>
             </Stack>
         );

@@ -14,4 +14,6 @@ enum class ValidationErrorCode {
     NO_POSSIBLE_TIME_SLOT,
     NO_ACTIVITIES,
     NO_POSSIBLE_LOCATION,
+    UNKNOWN_RESOURCE,
+    UNKNOWN_ACTIVITY,
 }

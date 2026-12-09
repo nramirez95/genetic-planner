@@ -643,6 +643,39 @@ Schedule generation must communicate its state without implying completion befor
 
 Results should distinguish feasibility from optimization quality.
 
+### Validation and Error Feedback
+
+Validation and error feedback must be consistent
+across the application.
+
+| Situation | Component or presentation |
+|---|---|
+| Invalid field | Field error and helper text |
+| Invalid collection | Contextual validation message |
+| Invalid wizard configuration | Review validation summary |
+| Confirmed request failure | Error Alert |
+| Uncertain operation outcome | Warning Alert |
+| Recovery information | Information Alert |
+| Successful operation | Success Snackbar |
+| Loading operation | Progress indicator |
+| Empty collection | Contextual empty state |
+| Infeasible schedule | Warning Alert and result details |
+
+Error messages should explain the problem and,
+whenever possible, indicate the next available action.
+
+Technical exception messages and stack traces must
+not be displayed directly.
+
+Color must not be the only mechanism used to
+communicate an error or operation state.
+
+Actions that conflict with an active operation must
+remain disabled while that operation is in progress.
+
+Recovery actions must be clearly distinguished from
+actions that repeat a mutation.
+
 ---
 
 ## 11. Accessibility

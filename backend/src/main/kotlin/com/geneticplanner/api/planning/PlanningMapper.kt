@@ -9,6 +9,8 @@ import com.geneticplanner.domain.Resource
 import com.geneticplanner.domain.ResourceRequirement
 import com.geneticplanner.domain.ResourceType
 import com.geneticplanner.domain.TimeSlot
+import com.geneticplanner.domain.validation.requireConfiguration
+import com.geneticplanner.domain.validation.requireConfigurationNotNull
 import com.geneticplanner.genetic.config.GeneticAlgorithmConfig
 import org.springframework.stereotype.Component
 import java.time.LocalDateTime
@@ -19,11 +21,11 @@ class PlanningApiMapper(
 ) {
 
     fun toDomain(request: PlanningRequest): PlanningProblem {
-        val horizonStart = requireNotNull(request.horizonStart) {
+        val horizonStart = requireConfigurationNotNull(request.horizonStart) {
             "Planning horizon start is required."
         }
 
-        val horizonEnd = requireNotNull(request.horizonEnd) {
+        val horizonEnd = requireConfigurationNotNull(request.horizonEnd) {
             "Planning horizon end is required."
         }
 
@@ -85,8 +87,8 @@ class PlanningApiMapper(
             request.timeSlots.orEmpty().map { timeSlot ->
                 TimeSlot(
                     id = timeSlot.id,
-                    start = requireNotNull(timeSlot.start),
-                    end = requireNotNull(timeSlot.end),
+                    start = requireConfigurationNotNull(timeSlot.start),
+                    end = requireConfigurationNotNull(timeSlot.end),
                     label = timeSlot.label
                 )
             }
@@ -276,19 +278,19 @@ class PlanningApiMapper(
         horizonEnd: LocalDateTime
     ) {
         request.timeSlots.orEmpty().forEach { timeSlot ->
-            val start = requireNotNull(timeSlot.start) {
+            val start = requireConfigurationNotNull(timeSlot.start) {
                 "Time slot '${timeSlot.id}' start is required."
             }
 
-            val end = requireNotNull(timeSlot.end) {
+            val end = requireConfigurationNotNull(timeSlot.end) {
                 "Time slot '${timeSlot.id}' end is required."
             }
 
-            require(start < end) {
+            requireConfiguration(start < end) {
                 "Time slot '${timeSlot.id}' start must be before end."
             }
 
-            require(
+            requireConfiguration(
                 !start.isBefore(horizonStart) &&
                         !end.isAfter(horizonEnd)
             ) {
@@ -321,7 +323,7 @@ class PlanningApiMapper(
                 .toSet()
 
         request.resources.orEmpty().forEach { resource ->
-            require(resource.typeId in resourceTypeIds) {
+            requireConfiguration(resource.typeId in resourceTypeIds) {
                 "Resource '${resource.id}' references unknown " +
                         "resource type '${resource.typeId}'."
             }
@@ -332,7 +334,7 @@ class PlanningApiMapper(
             activity.resourceRequirements.orEmpty()
                 .forEach { requirement ->
 
-                    require(
+                    requireConfiguration(
                         requirement.resourceTypeId in resourceTypeIds
                     ) {
                         "Requirement '${requirement.id}' references " +
@@ -343,7 +345,7 @@ class PlanningApiMapper(
                     requirement.candidateResourceIds
                         ?.forEach { resourceId ->
 
-                            require(resourceId in resourcesById) {
+                            requireConfiguration(resourceId in resourcesById) {
                                 "Requirement '${requirement.id}' " +
                                         "references unknown resource " +
                                         "'$resourceId'."
@@ -352,7 +354,7 @@ class PlanningApiMapper(
                             val candidate =
                                 resourcesById.getValue(resourceId)
 
-                            require(
+                            requireConfiguration(
                                 candidate.typeId ==
                                         requirement.resourceTypeId
                             ) {
@@ -367,7 +369,7 @@ class PlanningApiMapper(
 
             activity.allowedTimeSlotIds
                 ?.forEach { timeSlotId ->
-                    require(timeSlotId in timeSlotIds) {
+                    requireConfiguration(timeSlotId in timeSlotIds) {
                         "Activity '${activity.id}' references " +
                                 "unknown time slot '$timeSlotId'."
                     }
@@ -375,7 +377,7 @@ class PlanningApiMapper(
 
             activity.allowedLocationIds
                 ?.forEach { locationId ->
-                    require(locationId in locationIds) {
+                    requireConfiguration(locationId in locationIds) {
                         "Activity '${activity.id}' references " +
                                 "unknown location '$locationId'."
                     }

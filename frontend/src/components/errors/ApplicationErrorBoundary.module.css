@@ -1,0 +1,32 @@
+.container {
+    min-height: 100dvh;
+    display: grid;
+    place-items: center;
+    padding: 24px;
+}
+
+.content {
+    width: 100%;
+    max-width: 580px;
+    padding: 32px;
+}
+
+.icon {
+    display: grid;
+    place-items: center;
+    width: 64px;
+    height: 64px;
+    border-radius: 12px;
+    background-color: #FCE6D7;
+    color: #B83B00;
+}
+
+@media (max-width: 600px) {
+    .container {
+        padding: 16px;
+    }
+
+    .content {
+        padding: 24px;
+    }
+}

@@ -4,7 +4,7 @@ import com.geneticplanner.domain.validation.ValidationResult
 
 class InvalidPlanningProblemException(
     val planningId: String,
-    val validationResult: ValidationResult
-) : RuntimeException(
-    "Planning '$planningId' is not valid for generation."
-)
+    val validationResult: ValidationResult,
+    message: String =
+        "Planning '$planningId' is not valid for generation."
+) : RuntimeException(message)

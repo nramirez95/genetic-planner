@@ -1,4 +1,3 @@
-
 import {
     Alert,
     Button,
@@ -16,22 +15,32 @@ import type { PlanningSummary } from '../types/planning';
 interface DeletePlanningDialogProps {
     planning: PlanningSummary | null;
     isDeleting: boolean;
+    isChecking: boolean;
+    requiresCheck: boolean;
     error: string | null;
+    statusMessage: string | null;
     onClose: () => void;
     onConfirm: () => void;
+    onCheck: () => void;
 }
 
 export function DeletePlanningDialog({
                                          planning,
                                          isDeleting,
+                                         isChecking,
+                                         requiresCheck,
                                          error,
+                                         statusMessage,
                                          onClose,
                                          onConfirm,
+                                         onCheck,
                                      }: DeletePlanningDialogProps) {
+    const isBusy = isDeleting || isChecking;
+
     return (
         <Dialog
             open={Boolean(planning)}
-            onClose={isDeleting ? undefined : onClose}
+            onClose={isBusy ? undefined : onClose}
             fullWidth
             maxWidth="xs"
             aria-labelledby="delete-planning-title"
@@ -50,8 +59,18 @@ export function DeletePlanningDialog({
                     </DialogContentText>
 
                     {error && (
-                        <Alert severity="error" role="alert">
+                        <Alert
+                            severity={
+                                requiresCheck ? 'warning' : 'error'
+                            }
+                        >
                             {error}
+                        </Alert>
+                    )}
+
+                    {statusMessage && (
+                        <Alert severity="info">
+                            {statusMessage}
                         </Alert>
                     )}
                 </Stack>
@@ -60,25 +79,41 @@ export function DeletePlanningDialog({
             <DialogActions>
                 <Button
                     onClick={onClose}
-                    disabled={isDeleting}
-                    color="inherit"
+                    disabled={isBusy}
                 >
-                    Cancel
+                    {requiresCheck ? 'Close' : 'Cancel'}
                 </Button>
 
-                <Button
-                    onClick={onConfirm}
-                    disabled={isDeleting}
-                    color="error"
-                    variant="contained"
-                    startIcon={
-                        isDeleting ? (
-                            <CircularProgress size={16} color="inherit" />
-                        ) : undefined
-                    }
-                >
-                    {isDeleting ? 'Deleting...' : 'Delete'}
-                </Button>
+                {requiresCheck ? (
+                    <Button
+                        variant="contained"
+                        disabled={isBusy}
+                        onClick={onCheck}
+                        startIcon={
+                            isChecking
+                                ? <CircularProgress size={16} color="inherit" />
+                                : undefined
+                        }
+                    >
+                        {isChecking
+                            ? 'Checking...'
+                            : 'Check status'}
+                    </Button>
+                ) : (
+                    <Button
+                        variant="contained"
+                        color="error"
+                        disabled={isBusy}
+                        onClick={onConfirm}
+                        startIcon={
+                            isDeleting
+                                ? <CircularProgress size={16} color="inherit" />
+                                : undefined
+                        }
+                    >
+                        {isDeleting ? 'Deleting...' : 'Delete'}
+                    </Button>
+                )}
             </DialogActions>
         </Dialog>
     );

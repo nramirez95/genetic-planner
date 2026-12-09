@@ -35,6 +35,7 @@ package "React + TypeScript + Vite" {
         component "API Modules" as API
         component "Axios Client" as Axios
         component "Request Timeout Policy" as Timeouts
+        component "API Error Parser\nparseApiError" as ApiErrorParser
     }
 }
 
@@ -54,6 +55,7 @@ Forms --> Zod
 Generation --> State
 Generation --> Query
 Generation --> API
+Generation --> ApiErrorParser : normalizes generation errors
 
 Results --> Query
 Results --> State

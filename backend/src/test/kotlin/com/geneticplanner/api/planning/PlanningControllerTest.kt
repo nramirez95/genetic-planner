@@ -15,6 +15,7 @@ import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.header
@@ -1022,6 +1023,104 @@ class PlanningControllerTest {
             get("/api/plannings/$PLANNING_ID/result")
         )
             .andExpect(status().isNotFound)
+    }
+
+    @Test
+    fun `should reject planning with duplicate resource identifiers`() {
+        val invalidJson = validPlanningJson().replace(
+            """
+        "resources": [
+        """.trimIndent(),
+            """
+        "resources": [
+            {
+                "id": "teacher-1",
+                "name": "Duplicate teacher",
+                "typeId": "TEACHER",
+                "attributes": {}
+            },
+        """.trimIndent()
+        )
+
+        mockMvc.perform(
+            post("/api/plannings")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(invalidJson)
+        )
+            .andExpect(status().isBadRequest)
+
+        mockMvc.perform(
+            get("/api/plannings/$PLANNING_ID")
+        )
+            .andExpect(status().isNotFound)
+    }
+
+    @Test
+    fun `should preserve existing planning after invalid update`() {
+        createPlanning()
+
+        val invalidJson = validPlanningJson(
+            name = "Invalid updated planning"
+        ).replace(
+            "\"allowedTimeSlotIds\": [\"slot-1\"]",
+            "\"allowedTimeSlotIds\": [\"unknown-slot\"]"
+        )
+
+        mockMvc.perform(
+            put("/api/plannings/$PLANNING_ID")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(invalidJson)
+        )
+            .andExpect(status().isBadRequest)
+
+        mockMvc.perform(
+            get("/api/plannings/$PLANNING_ID")
+        )
+            .andExpect(status().isOk)
+            .andExpect(
+                jsonPath("$.name").value("Academic planning")
+            )
+    }
+
+    @Test
+    fun `malformed json returns safe bad request response`() {
+        mockMvc.perform(
+            post("/api/plannings")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{ invalid json")
+        )
+            .andExpect(status().isBadRequest)
+            .andExpect(jsonPath("$.status").value(400))
+            .andExpect(
+                jsonPath("$.message").value(
+                    "The request body is missing or contains invalid data. " +
+                            "Check the required fields, formats and values."
+                )
+            )
+            .andExpect(jsonPath("$.trace").doesNotExist())
+            .andExpect(jsonPath("$.exception").doesNotExist())
+    }
+
+    @Test
+    fun `unsupported content type returns safe response`() {
+        mockMvc.perform(
+            post("/api/plannings")
+                .contentType(MediaType.TEXT_PLAIN)
+                .content("Invalid request")
+        )
+            .andExpect(status().isUnsupportedMediaType)
+            .andExpect(jsonPath("$.status").value(415))
+            .andExpect(jsonPath("$.trace").doesNotExist())
+    }
+
+    @Test
+    fun `unsupported method returns method not allowed`() {
+        mockMvc.perform(
+            patch("/api/plannings")
+        )
+            .andExpect(status().isMethodNotAllowed)
+            .andExpect(jsonPath("$.status").value(405))
+            .andExpect(jsonPath("$.trace").doesNotExist())
     }
 
     private fun createPlanning() {

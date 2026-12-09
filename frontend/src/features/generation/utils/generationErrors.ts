@@ -1,14 +1,10 @@
 import { isAxiosError } from 'axios';
 
+import { parseApiError } from '../../../api/errors/apiError';
+
 import type {
     GenerationFailure,
-    PlanningValidationIssueResponse,
 } from '../types/generation';
-
-interface ApiErrorBody {
-    message?: string;
-    errors?: PlanningValidationIssueResponse[];
-}
 
 export function toGenerationFailure(
     error: unknown,
@@ -19,46 +15,32 @@ export function toGenerationFailure(
             ? 'The planning configuration could not be saved.'
             : 'The schedule could not be generated.';
 
-    if (!isAxiosError<ApiErrorBody>(error)) {
-        return {
-            phase,
-            message: fallbackMessage,
-            status: null,
-            issues: [],
-            outcomeUnknown: true,
-        };
-    }
+    const failure = parseApiError(error);
 
-    const status = error.response?.status ?? null;
-    const data = error.response?.data;
-    const isTimeout =
-        error.code === 'ECONNABORTED' ||
-        error.code === 'ETIMEDOUT';
+    let message = failure.message ?? fallbackMessage;
+
+    if (failure.isTimeout) {
+        message =
+            'The server did not respond within the expected time. ' +
+            'The operation may still be running.';
+    } else if (
+        isAxiosError(error) &&
+        failure.status === null
+    ) {
+        message =
+            'The server response could not be received. ' +
+            'The operation may still be running.';
+    } else if (failure.outcomeUnknown && failure.status !== null) {
+        message =
+            fallbackMessage +
+            ' The operation status could not be confirmed.';
+    }
 
     return {
         phase,
-
-        message:
-            isTimeout
-                ? 'The server did not respond within the expected time. ' +
-                'The operation may still be running.'
-                : status === null
-                    ? 'The server response could not be received. ' +
-                    'The operation may still be running.'
-                    : typeof data?.message === 'string'
-                        ? data.message
-                        : fallbackMessage,
-
-        status,
-
-        issues: Array.isArray(data?.errors)
-            ? data.errors
-            : [],
-
-        outcomeUnknown:
-            isTimeout ||
-            status === null ||
-            status >= 500 ||
-            status === 408,
+        message,
+        status: failure.status,
+        issues: failure.issues,
+        outcomeUnknown: failure.outcomeUnknown,
     };
 }

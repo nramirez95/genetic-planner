@@ -5,6 +5,8 @@ import com.geneticplanner.application.port.out.OptimizationConfigurationPersiste
 import com.geneticplanner.application.port.out.OptimizationResultPersistencePort
 import com.geneticplanner.application.port.out.PlanningProblemPersistencePort
 import com.geneticplanner.domain.PlanningProblem
+import com.geneticplanner.domain.validation.ProblemValidator
+import com.geneticplanner.domain.validation.requireConfiguration
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.transaction.support.TransactionTemplate
@@ -17,7 +19,8 @@ class PlanningService(
     private val optimizationResultPersistencePort:
     OptimizationResultPersistencePort,
     private val operationCoordinator: PlanningOperationCoordinator,
-    private val transactionTemplate: TransactionTemplate
+    private val transactionTemplate: TransactionTemplate,
+    private val problemValidator: ProblemValidator
 ) {
 
     fun create(problem: PlanningProblem): PlanningProblem =
@@ -30,6 +33,8 @@ class PlanningService(
                     if (persistencePort.existsById(problem.id)) {
                         throw PlanningAlreadyExistsException(problem.id)
                     }
+
+                    validateStructure(problem)
 
                     persistencePort.save(problem)
                 }
@@ -56,9 +61,11 @@ class PlanningService(
                     return@transaction null
                 }
 
-                require(id == problem.id) {
+                requireConfiguration(id == problem.id) {
                     "Planning ID in path and body must match."
                 }
+
+                validateStructure(problem)
 
                 val savedProblem =
                     persistencePort.save(problem)
@@ -95,6 +102,8 @@ class PlanningService(
                         throw PlanningAlreadyExistsException(problem.id)
                     }
 
+                    validateStructure(problem)
+
                     val savedProblem =
                         persistencePort.save(problem)
 
@@ -127,9 +136,11 @@ class PlanningService(
                     return@transaction null
                 }
 
-                require(id == configuration.problem.id) {
+                requireConfiguration(id == configuration.problem.id) {
                     "Planning ID in path and body must match."
                 }
+
+                validateStructure(configuration.problem)
 
                 val savedProblem =
                     persistencePort.save(configuration.problem)
@@ -219,4 +230,18 @@ class PlanningService(
     ): Set<String> =
         optimizationResultPersistencePort
             .findPlanningProblemIdsWithResults(planningIds)
+
+    private fun validateStructure(problem: PlanningProblem) {
+        val validationResult =
+            problemValidator.validateStructure(problem)
+
+        if (!validationResult.isValid) {
+            throw InvalidPlanningProblemException(
+                planningId = problem.id,
+                validationResult = validationResult,
+                message =
+                    "Planning '${problem.id}' contains invalid configuration data."
+            )
+        }
+    }
 }

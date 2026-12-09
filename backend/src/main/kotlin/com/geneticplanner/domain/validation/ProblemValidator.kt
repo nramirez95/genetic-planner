@@ -1,20 +1,36 @@
 package com.geneticplanner.domain.validation
 
 import com.geneticplanner.domain.PlanningProblem
+import com.geneticplanner.domain.constraint.hard.AvailabilityConstraint
+import com.geneticplanner.domain.constraint.soft.BalancedWorkloadConstraint
+import com.geneticplanner.domain.constraint.soft.PreferredTimeSlotConstraint
 
 class ProblemValidator {
 
-    fun validate(problem: PlanningProblem): ValidationResult {
+    fun validateStructure(problem: PlanningProblem): ValidationResult {
         val errors = mutableListOf<ValidationError>()
 
         validateUniqueIds(problem, errors)
         validatePlanningHorizon(problem, errors)
         validateTimeSlots(problem, errors)
-        validateActivities(problem, errors)
         validateResourceTypeReferences(problem, errors)
         validateRequirements(problem, errors)
         validateActivityTimeSlots(problem, errors)
         validateActivityLocations(problem, errors)
+        validateConstraintReferences(problem, errors)
+
+        return ValidationResult(errors)
+    }
+
+    fun validate(problem: PlanningProblem): ValidationResult {
+        val errors = validateStructure(problem)
+            .errors
+            .toMutableList()
+
+        validateActivities(problem, errors)
+        validateCandidateResources(problem, errors)
+        validatePossibleTimeSlots(problem, errors)
+        validatePossibleLocations(problem, errors)
 
         return ValidationResult(errors)
     }
@@ -186,32 +202,6 @@ class ProblemValidator {
                     )
                 }
 
-                val availableCandidates = problem.resources
-                    .asSequence()
-                    .filter { resource ->
-                        resource.typeId == requirement.resourceTypeId &&
-                                (
-                                        requirement.candidateResourceIds == null ||
-                                                resource.id in requirement.candidateResourceIds
-                                        )
-                    }
-                    .map { it.id }
-                    .distinct()
-                    .count()
-
-                if (availableCandidates < requirement.quantity) {
-                    errors += ValidationError(
-                        code = ValidationErrorCode.INSUFFICIENT_CANDIDATE_RESOURCES,
-                        message =
-                            "Resource requirement '${requirement.id}' requires " +
-                                    "${requirement.quantity} distinct resource(s), but only " +
-                                    "$availableCandidates valid candidate(s) are available.",
-                        entityType = "ResourceRequirement",
-                        entityId = requirement.id,
-                        field = "candidateResourceIds"
-                    )
-                }
-
                 if (requirement.resourceTypeId !in resourceTypesById) {
                     errors += ValidationError(
                         code = ValidationErrorCode.UNKNOWN_RESOURCE_TYPE,
@@ -258,14 +248,25 @@ class ProblemValidator {
                 if (timeSlotId !in timeSlotIds) {
                     errors += ValidationError(
                         code = ValidationErrorCode.UNKNOWN_TIME_SLOT,
-                        message = "Activity '${activity.id}' references unknown time slot '$timeSlotId'.",
+                        message =
+                            "Activity '${activity.id}' references " +
+                                    "unknown time slot '$timeSlotId'.",
                         entityType = "Activity",
                         entityId = activity.id,
                         field = "allowedTimeSlotIds"
                     )
                 }
             }
+        }
+    }
 
+    private fun validatePossibleTimeSlots(
+        problem: PlanningProblem,
+        errors: MutableList<ValidationError>
+    ) {
+        val timeSlotIds = problem.timeSlots.map { it.id }.toSet()
+
+        problem.activities.forEach { activity ->
             val possibleTimeSlots = activity.allowedTimeSlotIds
                 ?.filter { it in timeSlotIds }
                 ?: timeSlotIds
@@ -273,7 +274,8 @@ class ProblemValidator {
             if (possibleTimeSlots.isEmpty()) {
                 errors += ValidationError(
                     code = ValidationErrorCode.NO_POSSIBLE_TIME_SLOT,
-                    message = "Activity '${activity.id}' has no possible time slot.",
+                    message =
+                        "Activity '${activity.id}' has no possible time slot.",
                     entityType = "Activity",
                     entityId = activity.id,
                     field = "allowedTimeSlotIds"
@@ -293,14 +295,25 @@ class ProblemValidator {
                 if (locationId !in locationIds) {
                     errors += ValidationError(
                         code = ValidationErrorCode.UNKNOWN_LOCATION,
-                        message = "Activity '${activity.id}' references unknown location '$locationId'.",
+                        message =
+                            "Activity '${activity.id}' references " +
+                                    "unknown location '$locationId'.",
                         entityType = "Activity",
                         entityId = activity.id,
                         field = "allowedLocationIds"
                     )
                 }
             }
+        }
+    }
 
+    private fun validatePossibleLocations(
+        problem: PlanningProblem,
+        errors: MutableList<ValidationError>
+    ) {
+        val locationIds = problem.locations.map { it.id }.toSet()
+
+        problem.activities.forEach { activity ->
             val allowedLocationIds = activity.allowedLocationIds
 
             if (
@@ -309,12 +322,151 @@ class ProblemValidator {
             ) {
                 errors += ValidationError(
                     code = ValidationErrorCode.NO_POSSIBLE_LOCATION,
-                    message = "Activity '${activity.id}' has no possible location.",
+                    message =
+                        "Activity '${activity.id}' has no possible location.",
                     entityType = "Activity",
                     entityId = activity.id,
                     field = "allowedLocationIds"
                 )
             }
         }
+    }
+
+    private fun validateCandidateResources(
+        problem: PlanningProblem,
+        errors: MutableList<ValidationError>
+    ) {
+        problem.activities.forEach { activity ->
+            activity.resourceRequirements.forEach { requirement ->
+
+                val availableCandidates = problem.resources
+                    .asSequence()
+                    .filter { resource ->
+                        resource.typeId == requirement.resourceTypeId &&
+                                (
+                                        requirement.candidateResourceIds == null ||
+                                                resource.id in requirement.candidateResourceIds
+                                        )
+                    }
+                    .map { it.id }
+                    .distinct()
+                    .count()
+
+                if (availableCandidates < requirement.quantity) {
+                    errors += ValidationError(
+                        code = ValidationErrorCode.INSUFFICIENT_CANDIDATE_RESOURCES,
+                        message =
+                            "Resource requirement '${requirement.id}' requires " +
+                                    "${requirement.quantity} distinct resource(s), but only " +
+                                    "$availableCandidates valid candidate(s) are available.",
+                        entityType = "ResourceRequirement",
+                        entityId = requirement.id,
+                        field = "candidateResourceIds"
+                    )
+                }
+            }
+        }
+    }
+
+    private fun validateConstraintReferences(
+        problem: PlanningProblem,
+        errors: MutableList<ValidationError>
+    ) {
+        val resourceIds = problem.resources.map { it.id }.toSet()
+        val activityIds = problem.activities.map { it.id }.toSet()
+        val timeSlotIds = problem.timeSlots.map { it.id }.toSet()
+
+        problem.constraints.forEach { constraint ->
+            when (constraint) {
+                is AvailabilityConstraint -> {
+                    val availability =
+                        constraint.availableTimeSlotIdsByResourceId
+
+                    validateConstraintReferenceIds(
+                        constraintId = constraint.id,
+                        references = availability.keys,
+                        validIds = resourceIds,
+                        code = ValidationErrorCode.UNKNOWN_RESOURCE,
+                        referencedEntityType = "resource",
+                        field = "availableTimeSlotIdsByResourceId",
+                        errors = errors
+                    )
+
+                    validateConstraintReferenceIds(
+                        constraintId = constraint.id,
+                        references = availability.values.flatten(),
+                        validIds = timeSlotIds,
+                        code = ValidationErrorCode.UNKNOWN_TIME_SLOT,
+                        referencedEntityType = "time slot",
+                        field = "availableTimeSlotIdsByResourceId",
+                        errors = errors
+                    )
+                }
+
+                is PreferredTimeSlotConstraint -> {
+                    val preferences =
+                        constraint.preferredTimeSlotIdsByActivityId
+
+                    validateConstraintReferenceIds(
+                        constraintId = constraint.id,
+                        references = preferences.keys,
+                        validIds = activityIds,
+                        code = ValidationErrorCode.UNKNOWN_ACTIVITY,
+                        referencedEntityType = "activity",
+                        field = "preferredTimeSlotIdsByActivityId",
+                        errors = errors
+                    )
+
+                    validateConstraintReferenceIds(
+                        constraintId = constraint.id,
+                        references = preferences.values.flatten(),
+                        validIds = timeSlotIds,
+                        code = ValidationErrorCode.UNKNOWN_TIME_SLOT,
+                        referencedEntityType = "time slot",
+                        field = "preferredTimeSlotIdsByActivityId",
+                        errors = errors
+                    )
+                }
+
+                is BalancedWorkloadConstraint -> {
+                    validateConstraintReferenceIds(
+                        constraintId = constraint.id,
+                        references = constraint.resourceIds,
+                        validIds = resourceIds,
+                        code = ValidationErrorCode.UNKNOWN_RESOURCE,
+                        referencedEntityType = "resource",
+                        field = "resourceIds",
+                        errors = errors
+                    )
+                }
+
+                else -> Unit
+            }
+        }
+    }
+
+    private fun validateConstraintReferenceIds(
+        constraintId: String,
+        references: Collection<String>,
+        validIds: Set<String>,
+        code: ValidationErrorCode,
+        referencedEntityType: String,
+        field: String,
+        errors: MutableList<ValidationError>
+    ) {
+        references
+            .toSet()
+            .filterNot { it in validIds }
+            .forEach { referenceId ->
+                errors += ValidationError(
+                    code = code,
+                    message =
+                        "Constraint '$constraintId' references unknown " +
+                                "$referencedEntityType '$referenceId'.",
+                    entityType = "Constraint",
+                    entityId = constraintId,
+                    field = field
+                )
+            }
     }
 }

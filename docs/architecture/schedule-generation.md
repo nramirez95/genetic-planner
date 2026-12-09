@@ -30,7 +30,7 @@ Schedule generation involves the following components:
 | PlanningService | Manages planning configuration persistence |
 | ScheduleGenerationService | Coordinates schedule optimization |
 | PlanningOperationCoordinator | Prevents conflicting operations |
-| ProblemValidator | Validates structural planning requirements |
+| ProblemValidator | Validates planning structure and generation readiness |
 | GeneticEngine | Executes schedule optimization |
 | OptimizationResultPersistencePort | Defines result persistence operations |
 | ResultsPage | Displays the persisted optimization result |
@@ -233,6 +233,13 @@ These warnings reduce accidental interruption but do not provide complete contro
 
 ## 11. Error Handling
 
+Generation error handling uses the shared API error
+normalization mechanism described in
+[Validation and Error Handling](validation-and-error-handling.md).
+
+Generation-specific recovery decisions remain the
+responsibility of useScheduleGeneration.
+
 Generation failures are classified according to their observable outcome.
 
 ### 11.1 Known Failures
@@ -298,8 +305,12 @@ Generation timeouts are longer because optimization requires computational work.
 
 The timeout values are initial implementation settings and may be refined through performance experiments.
 
-Planning creation, configuration updates and initial generation do not use automatic mutation retries.
+Planning creation, configuration updates, planning
+deletion and initial generation do not use automatic
+mutation retries.
 
+Uncertain deletion outcomes are handled through
+the explicit deletion recovery workflow.
 Their network policy allows communication failures to be reported instead of indefinitely pausing these mutations when the client is offline.
 
 A client timeout does not imply cancellation of the corresponding backend operation.
@@ -444,6 +455,7 @@ Future asynchronous or multi-instance deployment would require revisiting operat
 - [Chromosome Representation](../algorithm/chromosome.md)
 - [User Journey](../ux/user-flow.md)
 - [Generation Sequence Diagram](../diagrams/schedule-generation-sequence.puml)
+- [Validation and Error Handling](validation-and-error-handling.md)
 
 ## 18. Summary
 

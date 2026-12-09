@@ -4,6 +4,12 @@ spring:
 
   profiles:
     default: development
+  web:
+    error:
+      include-stacktrace: never
+      include-exception: false
+      include-message: never
+      include-binding-errors: never
 
 server:
   port: 8080

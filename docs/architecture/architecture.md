@@ -243,6 +243,39 @@ are described in:
 
 [Results Visualization](results-visualization.md).
 
+## Validation and Error Handling Architecture
+
+Validation is distributed across the frontend, REST API,
+Application Layer and Domain Layer.
+
+The frontend uses React Hook Form and Zod to provide
+immediate configuration feedback.
+
+The backend remains authoritative and distinguishes
+between structural validation and generation validation.
+
+Structural validation is performed before persisting
+planning configurations.
+
+Generation validation is performed before invoking
+the Genetic Engine.
+
+Invalid configuration updates preserve previously
+persisted planning data and optimization results.
+
+REST exception handling distinguishes explicit functional
+validation failures from unexpected internal failures.
+
+The frontend uses a shared API error parser and
+feature-specific recovery workflows.
+
+An infeasible optimization result is not considered
+an application error.
+
+Detailed architecture:
+
+[Validation and Error Handling](validation-and-error-handling.md)
+
 ---
 
 # 7. REST API Layer

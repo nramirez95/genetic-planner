@@ -10,6 +10,8 @@ import {
 } from '../../results/hooks/usePlanningResult';
 
 import { planningsApi } from '../api/planningsApi';
+import {parseApiError} from "../../../api/errors/apiError.ts";
+import type {PlanningSummary} from "../types/planning.ts";
 
 export const planningQueryKeys = {
     all: ['plannings'] as const,
@@ -52,21 +54,45 @@ export function useDeletePlanning() {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: planningsApi.delete,
+        mutationFn: async (id: string) => {
+            try {
+                await planningsApi.delete(id);
+            } catch (error) {
+                const failure = parseApiError(error);
 
-        onSuccess: async (_data, id) => {
+                if (failure.status === 404) {
+                    // The planning no longer exists.
+                    return;
+                }
+
+                throw error;
+            }
+        },
+
+        networkMode: 'always',
+        retry: false,
+
+        onSuccess: (_data, id) => {
+            queryClient.setQueryData<PlanningSummary[]>(
+                planningQueryKeys.all,
+                (current) =>
+                    current?.filter(
+                        (planning) => planning.id !== id,
+                    ),
+            );
+
             queryClient.removeQueries({
                 queryKey: planningQueryKeys.detail(id),
                 exact: true,
             });
 
-            await queryClient.invalidateQueries({
-                queryKey: planningQueryKeys.all,
-            });
-
             queryClient.removeQueries({
                 queryKey: resultQueryKeys.detail(id),
                 exact: true,
+            });
+
+            void queryClient.invalidateQueries({
+                queryKey: planningQueryKeys.all,
             });
         },
     });

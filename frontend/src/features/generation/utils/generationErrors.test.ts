@@ -138,4 +138,35 @@ describe('Generation error handling', () => {
             );
         },
     );
+
+    it('does not expose internal server error details', () => {
+        const failure = toGenerationFailure(
+            createHttpError(500, {
+                message: 'org.postgresql.util.PSQLException',
+                errors: [{
+                    code: 'INTERNAL',
+                    message: 'Database connection details',
+                }],
+            }),
+            'saving',
+        );
+
+        expect(failure.message).not.toContain('postgresql');
+        expect(failure.issues).toEqual([]);
+        expect(failure.outcomeUnknown).toBe(true);
+    });
+
+    it('ignores malformed backend validation issues', () => {
+        const failure = toGenerationFailure(
+            createHttpError(400, {
+                message: 'Invalid configuration.',
+                errors: [null, {}, 'Unexpected value'],
+            }),
+            'saving',
+        );
+
+        expect(failure.message).toBe('Invalid configuration.');
+        expect(failure.issues).toEqual([]);
+        expect(failure.outcomeUnknown).toBe(false);
+    });
 });

@@ -1,7 +1,6 @@
-import { useQuery } from '@tanstack/react-query';
-import { isAxiosError } from 'axios';
+import {useQuery} from '@tanstack/react-query';
 
-import { resultsApi } from '../api/resultsApi';
+import {resultsApi} from '../api/resultsApi';
 
 export const resultQueryKeys = {
     all: ['planning-results'] as const,
@@ -20,16 +19,5 @@ export function usePlanningResult(
             resultsApi.getByPlanningId(planningId),
 
         enabled: Boolean(planningId),
-
-        retry: (failureCount, error) => {
-            if (
-                isAxiosError(error) &&
-                error.response?.status === 404
-            ) {
-                return false;
-            }
-
-            return failureCount < 1;
-        },
     });
 }

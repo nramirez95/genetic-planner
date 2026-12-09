@@ -3,6 +3,7 @@ package com.geneticplanner.api.planning.academic
 import com.geneticplanner.api.planning.PlanningApiMapper
 import com.geneticplanner.api.planning.PlanningResponse
 import com.geneticplanner.application.PlanningService
+import com.geneticplanner.domain.validation.requireConfiguration
 import jakarta.validation.Valid
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.PostMapping
@@ -55,7 +56,7 @@ class AcademicPlanningController(
         @Valid @RequestBody request: AcademicPlanningRequest
     ): ResponseEntity<PlanningResponse> {
 
-        require(id == request.id) {
+        requireConfiguration(id == request.id) {
             "Planning ID in path and body must match."
         }
 

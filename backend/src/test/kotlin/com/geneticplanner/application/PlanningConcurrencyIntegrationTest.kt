@@ -1,11 +1,15 @@
 package com.geneticplanner.application
 
+import com.geneticplanner.application.model.PlanningConfiguration
 import com.geneticplanner.application.port.out.OptimizationResultPersistencePort
 import com.geneticplanner.application.port.out.PlanningProblemPersistencePort
 import com.geneticplanner.dataset.TrivialDataset
 import com.geneticplanner.domain.PlanningProblem
+import com.geneticplanner.domain.constraint.hard.AvailabilityConstraint
+import com.geneticplanner.domain.validation.ValidationErrorCode
 import com.geneticplanner.genetic.GeneticEngine
 import com.geneticplanner.genetic.config.GeneticAlgorithmConfig
+import com.geneticplanner.genetic.config.GeneticAlgorithmPreset
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
@@ -595,6 +599,141 @@ class PlanningConcurrencyIntegrationTest {
     }
 
     /*
+ * Structural validation and persisted configuration integrity.
+ */
+
+    @Test
+    fun `invalid update preserves existing planning and result`() {
+        val problem = createPlanning()
+
+        generationService.generateInitial(problem.id)
+
+        val previousResult = requireNotNull(
+            resultPersistence.findByPlanningProblemId(problem.id)
+        )
+
+        val invalidProblem =
+            createStructurallyInvalidProblem(problem)
+
+        val exception = assertThrows(
+            InvalidPlanningProblemException::class.java
+        ) {
+            planningService.update(
+                problem.id,
+                invalidProblem
+            )
+        }
+
+        assertTrue(
+            exception.validationResult.errors.any {
+                it.code == ValidationErrorCode.UNKNOWN_RESOURCE
+            }
+        )
+
+        assertEquals(
+            problem.name,
+            planningService.findById(problem.id)?.name
+        )
+
+        assertEquals(
+            previousResult,
+            resultPersistence.findByPlanningProblemId(problem.id)
+        )
+
+        assertEquals(
+            GenerationStatus.COMPLETED,
+            generationService.getStatus(problem.id)
+        )
+
+        assertNull(
+            operationCoordinator.currentOperation(problem.id)
+        )
+    }
+
+    @Test
+    fun `invalid configuration update preserves planning result and optimization configuration`() {
+        val problem = newPlanning()
+
+        val originalConfig =
+            GeneticAlgorithmPreset.DEFAULT.toConfig().copy(
+                randomSeed = 42L
+            )
+
+        planningService.createConfiguration(
+            PlanningConfiguration(
+                problem = problem,
+                optimizationConfiguration = originalConfig
+            )
+        )
+
+        generationService.generateInitial(problem.id)
+
+        val previousConfiguration = requireNotNull(
+            planningService.findConfigurationById(problem.id)
+        )
+
+        val previousResult = requireNotNull(
+            resultPersistence.findByPlanningProblemId(problem.id)
+        )
+
+        val invalidConfiguration =
+            PlanningConfiguration(
+                problem = createStructurallyInvalidProblem(problem),
+                optimizationConfiguration = originalConfig.copy(
+                    randomSeed = 99L
+                )
+            )
+
+        val exception = assertThrows(
+            InvalidPlanningProblemException::class.java
+        ) {
+            planningService.updateConfiguration(
+                problem.id,
+                invalidConfiguration
+            )
+        }
+
+        assertTrue(
+            exception.validationResult.errors.any {
+                it.code == ValidationErrorCode.UNKNOWN_RESOURCE
+            }
+        )
+
+        val currentConfiguration = requireNotNull(
+            planningService.findConfigurationById(problem.id)
+        )
+
+        assertEquals(
+            previousConfiguration.problem.name,
+            currentConfiguration.problem.name
+        )
+
+        assertEquals(
+            previousConfiguration.problem.constraints.map { it.id },
+            currentConfiguration.problem.constraints.map { it.id }
+        )
+
+        assertEquals(
+            originalConfig,
+            currentConfiguration.optimizationConfiguration
+        )
+
+        assertEquals(
+            previousResult,
+            resultPersistence.findByPlanningProblemId(problem.id)
+        )
+
+        assertEquals(
+            GenerationStatus.COMPLETED,
+            generationService.getStatus(problem.id)
+        )
+
+        assertNull(
+            operationCoordinator.currentOperation(problem.id)
+        )
+    }
+
+    /*
      * Test helpers.
      */
 
@@ -660,6 +799,21 @@ class PlanningConcurrencyIntegrationTest {
             "Concurrent test executor did not terminate."
         }
     }
+
+    private fun createStructurallyInvalidProblem(
+        problem: PlanningProblem
+    ): PlanningProblem =
+        problem.copy(
+            name = "Invalid planning update",
+            constraints = problem.constraints + AvailabilityConstraint(
+                id = "invalid-availability-${UUID.randomUUID()}",
+                name = "Invalid availability",
+                weight = 1000.0,
+                availableTimeSlotIdsByResourceId = mapOf(
+                    "unknown-resource-${UUID.randomUUID()}" to emptySet()
+                )
+            )
+        )
 
     companion object {
         private const val TIMEOUT_SECONDS = 30L

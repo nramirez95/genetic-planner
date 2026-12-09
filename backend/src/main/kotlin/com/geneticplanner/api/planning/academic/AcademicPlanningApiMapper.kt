@@ -5,6 +5,8 @@ import com.geneticplanner.api.planning.ConstraintRequest
 import com.geneticplanner.api.planning.PlanningApiMapper
 import com.geneticplanner.application.model.PlanningConfiguration
 import com.geneticplanner.domain.PlanningProblem
+import com.geneticplanner.domain.validation.requireConfiguration
+import com.geneticplanner.domain.validation.requireConfigurationNotNull
 import com.geneticplanner.template.academic.AcademicClassroom
 import com.geneticplanner.template.academic.AcademicLesson
 import com.geneticplanner.template.academic.AcademicSchedulingConfig
@@ -29,11 +31,11 @@ class AcademicPlanningApiMapper(
             id = request.id,
             name = request.name,
 
-            horizonStart = requireNotNull(request.horizonStart) {
+            horizonStart = requireConfigurationNotNull(request.horizonStart) {
                 "Planning horizon start is required."
             },
 
-            horizonEnd = requireNotNull(request.horizonEnd) {
+            horizonEnd = requireConfigurationNotNull(request.horizonEnd) {
                 "Planning horizon end is required."
             },
 
@@ -78,10 +80,10 @@ class AcademicPlanningApiMapper(
             teachingPeriods = request.teachingPeriods.map {
                 AcademicTeachingPeriod(
                     id = it.id,
-                    start = requireNotNull(it.start) {
+                    start = requireConfigurationNotNull(it.start) {
                         "Teaching period '${it.id}' start is required."
                     },
-                    end = requireNotNull(it.end) {
+                    end = requireConfigurationNotNull(it.end) {
                         "Teaching period '${it.id}' end is required."
                     },
                     label = it.label
@@ -137,16 +139,16 @@ class AcademicPlanningApiMapper(
     private fun validateAcademicDates(
         config: AcademicSchedulingConfig
     ) {
-        require(config.horizonStart < config.horizonEnd) {
+        requireConfiguration(config.horizonStart < config.horizonEnd) {
             "Planning horizon start must be before end."
         }
 
         config.teachingPeriods.forEach { period ->
-            require(period.start < period.end) {
+            requireConfiguration(period.start < period.end) {
                 "Teaching period '${period.id}' start must be before end."
             }
 
-            require(
+            requireConfiguration(
                 !period.start.isBefore(config.horizonStart) &&
                         !period.end.isAfter(config.horizonEnd)
             ) {
@@ -162,11 +164,11 @@ class AcademicPlanningApiMapper(
         val ids = constraints.map { it.id }
         val keys = constraints.map { it.key }
 
-        require(ids.size == ids.toSet().size) {
+        requireConfiguration(ids.size == ids.toSet().size) {
             "Academic configuration contains duplicate constraint IDs."
         }
 
-        require(keys.size == keys.toSet().size) {
+        requireConfiguration(keys.size == keys.toSet().size) {
             "Academic configuration contains duplicate constraint types."
         }
     }
