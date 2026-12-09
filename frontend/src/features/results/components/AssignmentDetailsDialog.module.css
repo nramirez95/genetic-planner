@@ -1,0 +1,139 @@
+.dialogTitle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.activityHeader {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 20px;
+    border-radius: 12px;
+    background-color:
+            var(--assignment-background, #DCEFEB);
+    color:
+            var(--assignment-foreground, #105E60);
+}
+
+.activityIcon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 48px;
+    height: 48px;
+    border-radius: 10px;
+    background-color: rgba(255, 255, 255, 0.75);
+}
+
+.activityIcon svg {
+    font-size: 28px;
+}
+
+.activityInfo {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.sectionHeading {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.scheduleCard {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px;
+    border-radius: 10px;
+    background-color:
+            var(--mui-palette-background-default, #FAF8F5);
+}
+
+.timeRange {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 16px;
+}
+
+.timeField {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.timeField h4 {
+    font-variant-numeric: tabular-nums;
+}
+
+.resourceCount {
+    margin-left: auto;
+}
+
+.resourceGrid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.entityCard {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px;
+    min-width: 0;
+    border: 1px solid
+    var(--mui-palette-divider, #E7E1DA);
+    border-radius: 10px;
+}
+
+.entityIcon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    background-color:
+            var(--mui-palette-background-default, #FAF8F5);
+    color:
+            var(--mui-palette-secondary-main, #147D7E);
+}
+
+.entityInfo {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.dialogActions {
+    padding: 12px 24px;
+}
+
+@media (max-width: 600px) {
+    .resourceGrid {
+        grid-template-columns: 1fr;
+    }
+
+    .activityHeader {
+        padding: 16px;
+        gap: 12px;
+    }
+
+    .timeRange {
+        gap: 10px;
+    }
+
+    .resourceCount {
+        display: none;
+    }
+}

@@ -27,6 +27,7 @@ const mocks = vi.hoisted(() => ({
     getStatus: vi.fn(),
     getResult: vi.fn(),
     setQueryData: vi.fn(),
+    invalidateQueries: vi.fn(),
 }));
 
 vi.mock('react-router', () => ({
@@ -36,12 +37,18 @@ vi.mock('react-router', () => ({
 vi.mock('@tanstack/react-query', () => ({
     useQueryClient: () => ({
         setQueryData: mocks.setQueryData,
+        invalidateQueries: mocks.invalidateQueries,
     }),
 }));
 
 vi.mock(
     '../../plannings/hooks/usePlannings',
     () => ({
+        planningQueryKeys: {
+            all: ['plannings'],
+            detail: (id: string) => ['plannings', id],
+        },
+
         useCreateAcademicPlanning: () => ({
             mutateAsync: mocks.create,
         }),
@@ -134,6 +141,7 @@ beforeEach(() => {
     mocks.create.mockResolvedValue(undefined);
     mocks.update.mockResolvedValue(undefined);
     mocks.generate.mockResolvedValue(undefined);
+    mocks.invalidateQueries.mockResolvedValue(undefined);
 });
 
 describe('Schedule generation workflow', () => {
@@ -490,6 +498,10 @@ describe('Optimization recovery', () => {
         );
 
         expect(result.current.phase).toBe('idle');
+
+        expect(mocks.invalidateQueries).toHaveBeenCalledWith({
+            queryKey: ['plannings'],
+        });
     });
 
     it('allows generation retry without saving again', async () => {

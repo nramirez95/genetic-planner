@@ -9,6 +9,10 @@ import {
     resultQueryKeys,
 } from '../../results/hooks/usePlanningResult';
 
+import {
+    planningQueryKeys,
+} from '../../plannings/hooks/usePlannings';
+
 export function useGenerateSchedule() {
     const queryClient = useQueryClient();
 
@@ -19,11 +23,17 @@ export function useGenerateSchedule() {
         retry: false,
 
         onSuccess: async (_result, planningId) => {
-            await queryClient.invalidateQueries({
-                queryKey:
-                    resultQueryKeys.detail(planningId),
-                exact: true,
-            });
+            await Promise.all([
+                queryClient.invalidateQueries({
+                    queryKey:
+                        resultQueryKeys.detail(planningId),
+                    exact: true,
+                }),
+
+                queryClient.invalidateQueries({
+                    queryKey: planningQueryKeys.all,
+                }),
+            ]);
         },
     });
 }

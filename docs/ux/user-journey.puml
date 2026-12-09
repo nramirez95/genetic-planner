@@ -1,161 +1,117 @@
 @startuml
 title Genetic Planner - User Journey
 
-start
-
-:Dashboard;
-:New Planning;
-:Choose Template;
-
-if (Selected template?) then (Academic)
-    :Academic Scheduling;
-else (Work Shift)
-    :Work Shift Scheduling;
-endif
-
-:Configure Problem;
-
-if (Problem configuration valid?) then (Yes)
-else (No)
-    :Show validation errors;
-    :Correct problem configuration;
-    -> Configure Problem;
-endif
-
-:Configure Constraints;
-:Review;
-
-if (Configuration valid?) then (Yes)
-    :Generate Schedule;
-else (No)
-    :Show validation errors;
-    :Edit configuration;
-    -> Configure Problem;
-endif
-
-:Run optimization;
-
-if (Feasible solution found?) then (Yes)
-    :Show Schedule;
-    :Show Solution Quality;
-else (No)
-    :Show Best Solution Found;
-    :Show Hard Constraint Violations;
-endif
-
-:Results;
-
-if (Next action?) then (Edit)
-    :Edit Configuration;
-    -> Configure Problem;
-elseif (Generate Again)
-    :Generate Again;
-    -> Run optimization;
-else (Dashboard)
-    :Back to Dashboard;
-endif
-
-stop
-
-@enduml
-
-@startuml
-title Genetic Planner - User Journey
+skinparam shadowing false
+skinparam roundcorner 10
 
 start
 
 :Dashboard;
-:New Planning;
-:Choose Template;
 
-if (Selected template?) then (Academic)
-    :Academic Scheduling;
-else (Work Shift)
-    :Work Shift Scheduling;
-    note right
-        Target frontend workflow
-    end note
-endif
+if (User action?) then (New Planning)
 
-repeat
+    :Choose Template;
+
+    if (Selected template?) then (Academic)
+        :Academic Scheduling;
+    else (Work Shift)
+        :Work Shift Scheduling;
+    endif
+
     :Configure Problem;
     :Configure Constraints;
     :Configure Optimization;
     :Review;
-    if (Configuration valid?) then (Yes)
-    else (No)
+
+    while (Configuration invalid?) is (Yes)
         :Show validation errors;
-    endif
-repeat while (Configuration invalid?) is (Yes)
--> No;
+        :Correct configuration;
+        :Review;
+    endwhile (No)
 
-repeat
     :Persist planning configuration;
-    :Request initial generation;
+    :Generate initial schedule;
 
-    if (Generation completed?) then (Yes)
-        :Retrieve persisted result;
+    if (Generation successful?) then (Yes)
+        :Persist optimization result;
     else (No)
-        :Generation interrupted;
+        :Show generation error;
+        :Offer explicit recovery or retry;
 
-        if (Outcome uncertain or conflict?) then (Yes)
+        note right
+            Recovery behavior is described
+            in the generation sequence diagram.
+        end note
 
-            repeat
-                if (Exit to dashboard?) then (Yes)
-                    :Confirm exit;
-                    :Dashboard;
-                    stop
-                endif
-
-                :Check server status;
-
-            repeat while (Operation active or status unavailable?) is (Yes)
-            -> No;
-
-            if (Generation completed and verified?) then (Yes)
-                :Retrieve persisted result;
-            elseif (Safe retry possible?) then (Yes)
-                :Return to Review;
-            else (No)
-                :Inspect existing planning via Dashboard;
-                stop
-            endif
-
-        else (Known failure)
-            :Review configuration or retry;
-        endif
-    endif
-
-repeat while (Generation requires retry?) is (Yes)
--> No;
-
-while (Result retrieval failed?) is (Yes)
-    :Display result retrieval error;
-    if (Return to Dashboard?) then (Yes)
-        :Dashboard;
         stop
-    else (Retry)
-        :Retrieve persisted result;
     endif
-endwhile (No)
 
-if (Feasible solution?) then (Yes)
-    :Show feasible result;
-else (No)
-    :Show non-feasible result;
-    :Show HARD constraint violations;
+else (Existing Planning)
+
+    if (Open Planning Details?) then (Yes)
+        :Planning Details;
+    else (Direct access)
+        :Select planning from Dashboard;
+    endif
+
+    if (Persisted result available?) then (Yes)
+        :View results;
+    else (No)
+        :Result unavailable;
+        stop
+    endif
+
 endif
 
-:Results;
-:Display optimization metrics;
+:Retrieve persisted optimization result;
 
-note right
-    Target Results features:
-    - Calendar visualization
-    - Assignment table
-    - Constraint details
-    - Regeneration
-end note
+if (Result retrieved?) then (Yes)
+
+    if (Feasible schedule?) then (Yes)
+        :Show feasibility confirmation;
+    else (No)
+        :Show infeasibility warning;
+    endif
+
+    :Show optimization summary;
+
+    repeat
+
+        if (Selected view?) then (Calendar)
+
+            :Display schedule calendar;
+            :Navigate Month / Week / Day;
+
+            if (Inspect assignment?) then (Yes)
+                :Show Assignment Details;
+                :Close dialog;
+            endif
+
+        elseif (Table)
+
+            :Display chronological assignments;
+
+            if (Inspect assignment?) then (Yes)
+                :Show Assignment Details;
+                :Close dialog;
+            endif
+
+        else (Constraint Details)
+
+            :Display HARD and SOFT evaluations;
+            :Inspect constraint violations;
+
+        endif
+
+    repeat while (Continue inspecting?) is (Yes)
+    -> No;
+
+else (No)
+
+    :Show missing result or retrieval error;
+    :Offer retry when applicable;
+
+endif
 
 :Back to Dashboard;
 

@@ -20,6 +20,17 @@ package "React + TypeScript + Vite" {
     component "Generation Orchestration" as Generation
     component "TanStack Query" as Query
 
+    package "Results Feature" {
+
+        component "Results Visualization" as Results
+        component "Optimization Summary" as Summary
+        component "Schedule Calendar" as ScheduleCalendar
+        component "Assignments Table" as Table
+        component "Assignment Details" as Details
+        component "Constraint Breakdown" as Breakdown
+        component "Presentation Utilities" as Utilities
+    }
+
     package "API Layer" {
         component "API Modules" as API
         component "Axios Client" as Axios
@@ -30,9 +41,9 @@ package "React + TypeScript + Vite" {
 component "Spring Boot REST API" as Backend
 
 Pages --> Features
+Pages --> Results
 
 Features --> MUI
-Features --> Calendar
 Features --> Forms
 Features --> State
 Features --> Query
@@ -43,6 +54,24 @@ Forms --> Zod
 Generation --> State
 Generation --> Query
 Generation --> API
+
+Results --> Query
+Results --> State
+Results --> Summary
+Results --> ScheduleCalendar
+Results --> Table
+Results --> Details
+Results --> Breakdown
+
+Summary --> MUI
+ScheduleCalendar --> Calendar
+ScheduleCalendar --> Utilities
+Table --> MUI
+Table --> Utilities
+Details --> MUI
+Details --> Utilities
+Breakdown --> MUI
+Breakdown --> Utilities
 
 Query --> API
 API --> Axios
@@ -63,9 +92,9 @@ end note
 note right of Query
 Server state:
 - Planning problems
+- Result availability
 - Templates
-- Schedules
-- Generation results
+- Persisted optimization results
 end note
 
 note right of State
@@ -73,16 +102,32 @@ Local state:
 - Wizard step
 - Dialogs
 - Generation lifecycle
-- Filters
-- UI selections
+- Selected result view
+- Selected assignment
 end note
 
 note bottom of Calendar
-Target schedule visualization.
-Advanced Results integration
-follows GP-59.
+Read-only schedule visualization.
+
+Month, Week and Day views.
 
 No optimization logic.
+end note
+
+note bottom of Utilities
+Presentation transformations:
+- Calendar events
+- Activity colors
+- Date and time formatting
+- Assignment ordering
+- Entity name resolution
+end note
+
+note bottom of Results
+Consumes persisted results.
+
+Does not execute optimization
+or evaluate constraints.
 end note
 
 @enduml

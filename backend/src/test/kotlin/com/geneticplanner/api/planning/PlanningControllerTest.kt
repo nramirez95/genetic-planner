@@ -1,6 +1,7 @@
 package com.geneticplanner.api.planning
 
 import com.geneticplanner.application.port.out.PlanningProblemPersistencePort
+import org.hamcrest.Matchers.contains
 import org.hamcrest.Matchers.containsInAnyOrder
 import org.hamcrest.Matchers.hasItem
 import org.junit.jupiter.api.AfterEach
@@ -921,6 +922,106 @@ class PlanningControllerTest {
                 jsonPath("$.status")
                     .value(400)
             )
+    }
+
+    @Test
+    fun `should report no result for a new planning`() {
+        mockMvc.perform(
+            post("/api/plannings")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(validPlanningJson())
+        )
+            .andExpect(status().isCreated)
+            .andExpect(jsonPath("$.hasResult").value(false))
+
+        mockMvc.perform(
+            get("/api/plannings/$PLANNING_ID")
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.hasResult").value(false))
+    }
+
+    @Test
+    fun `should report persisted result after generation`() {
+        createPlanning()
+
+        mockMvc.perform(
+            post("/api/plannings/$PLANNING_ID/generate-initial")
+        )
+            .andExpect(status().isNoContent)
+
+        mockMvc.perform(
+            get("/api/plannings/$PLANNING_ID")
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.hasResult").value(true))
+    }
+
+    @Test
+    fun `should report result availability for each planning`() {
+        createPlanning()
+
+        val secondPlanningId = "planning-with-constraints"
+
+        mockMvc.perform(
+            post("/api/plannings")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(validPlanningJson(id = secondPlanningId))
+        )
+            .andExpect(status().isCreated)
+
+        mockMvc.perform(
+            post("/api/plannings/$PLANNING_ID/generate-initial")
+        )
+            .andExpect(status().isNoContent)
+
+        mockMvc.perform(
+            get("/api/plannings")
+        )
+            .andExpect(status().isOk)
+            .andExpect(
+                jsonPath(
+                    "$[?(@.id == '$PLANNING_ID')].hasResult"
+                ).value(contains(true))
+            )
+            .andExpect(
+                jsonPath(
+                    "$[?(@.id == '$secondPlanningId')].hasResult"
+                ).value(contains(false))
+            )
+    }
+
+    @Test
+    fun `should report no result after updating a generated planning`() {
+        createPlanning()
+
+        mockMvc.perform(
+            post("/api/plannings/$PLANNING_ID/generate-initial")
+        )
+            .andExpect(status().isNoContent)
+
+        mockMvc.perform(
+            put("/api/plannings/$PLANNING_ID")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    validPlanningJson(
+                        name = "Updated generated planning"
+                    )
+                )
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.hasResult").value(false))
+
+        mockMvc.perform(
+            get("/api/plannings/$PLANNING_ID")
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.hasResult").value(false))
+
+        mockMvc.perform(
+            get("/api/plannings/$PLANNING_ID/result")
+        )
+            .andExpect(status().isNotFound)
     }
 
     private fun createPlanning() {

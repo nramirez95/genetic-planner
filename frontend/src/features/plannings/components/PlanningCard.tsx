@@ -1,25 +1,20 @@
+import {Box, Button, Card, CardContent, Chip, Stack, Typography,} from '@mui/material';
 
 import {
-    Box,
-    Button,
-    Card,
-    CardContent,
-    Chip,
-    Stack,
-    Typography,
-} from '@mui/material';
-
-import {
-    CalendarMonthOutlined, Delete,
-    EditOutlined,
+    CalendarMonthOutlined,
+    CheckCircle,
+    Delete,
+    FolderOpenOutlined,
+    ScheduleOutlined,
 } from '@mui/icons-material';
 
-import type { PlanningSummary } from '../types/planning';
+import type {PlanningSummary} from '../types/planning';
 import styles from './PlanningCard.module.css';
 
 interface PlanningCardProps {
     planning: PlanningSummary;
     onOpen: (id: string) => void;
+    onViewResults: (id: string) => void;
     onDelete: (planning: PlanningSummary) => void;
 }
 
@@ -57,6 +52,7 @@ function getTemplateLabel(templateType: string | null): string {
 export function PlanningCard({
                                  planning,
                                  onOpen,
+                                 onViewResults,
                                  onDelete,
                              }: PlanningCardProps) {
     return (
@@ -111,14 +107,51 @@ export function PlanningCard({
                         </Box>
                     </Box>
 
+                    <Box className={styles.resultStatus}>
+                        {planning.hasResult ? (
+                            <CheckCircle
+                                fontSize="small"
+                                color="success"
+                            />
+                        ) : (
+                            <ScheduleOutlined
+                                fontSize="small"
+                                color="action"
+                            />
+                        )}
+
+                        <Typography
+                            variant="body2"
+                            color={
+                                planning.hasResult
+                                    ? 'success.main'
+                                    : 'text.secondary'
+                            }
+                        >
+                            {planning.hasResult
+                                ? 'Results available'
+                                : 'No results yet'}
+                        </Typography>
+                    </Box>
+
                     <Box className={styles.actions}>
                         <Button
-                            variant="contained"
+                            variant="outlined"
                             size="small"
-                            startIcon={<EditOutlined />}
+                            startIcon={<FolderOpenOutlined />}
                             onClick={() => onOpen(planning.id)}
                         >
                             Open
+                        </Button>
+
+                        <Button
+                            variant="contained"
+                            size="small"
+                            startIcon={<CalendarMonthOutlined />}
+                            disabled={!planning.hasResult}
+                            onClick={() => onViewResults(planning.id)}
+                        >
+                            View results
                         </Button>
 
                         <Button

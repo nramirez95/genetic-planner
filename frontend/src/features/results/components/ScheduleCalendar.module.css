@@ -1,0 +1,202 @@
+.container {
+    min-width: 0;
+    overflow-x: auto;
+
+    --fc-border-color:
+            var(--mui-palette-divider, #E7E1DA);
+
+    --fc-page-bg-color:
+            var(--mui-palette-background-paper, #FFFFFF);
+
+    --fc-neutral-bg-color:
+            var(--mui-palette-background-default, #FAF8F5);
+
+    --fc-button-text-color: #FFFFFF;
+
+    --fc-button-bg-color:
+            var(--mui-palette-primary-main, #B83B00);
+
+    --fc-button-border-color:
+            var(--mui-palette-primary-main, #B83B00);
+
+    --fc-button-hover-bg-color:
+            var(--mui-palette-primary-dark, #A63500);
+
+    --fc-button-hover-border-color:
+            var(--mui-palette-primary-dark, #A63500);
+
+    --fc-button-active-bg-color:
+            var(--mui-palette-primary-dark, #A63500);
+
+    --fc-button-active-border-color:
+            var(--mui-palette-primary-dark, #A63500);
+
+    --fc-event-bg-color:
+            var(--mui-palette-secondary-main, #147D7E);
+
+    --fc-event-border-color:
+            var(--mui-palette-secondary-main, #147D7E);
+
+    --fc-event-text-color: #FFFFFF;
+
+    --fc-today-bg-color: rgba(254, 80, 0, 0.05);
+}
+
+.container :global(.fc) {
+    font-family: inherit;
+    font-size: 0.875rem;
+    min-width: 560px;
+}
+
+.container :global(.fc-toolbar-title) {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 1.25rem;
+    font-weight: 600;
+}
+
+.container :global(.fc-button) {
+    font-family: inherit;
+    font-weight: 600;
+    font-size: 0.875rem;
+    border-radius: 10px;
+}
+
+.container :global(.fc-button:focus-visible) {
+    outline: 2px solid
+    var(--mui-palette-primary-main, #B83B00);
+    outline-offset: 2px;
+}
+
+.container :global(.fc-col-header-cell-cushion) {
+    padding: 8px 4px;
+    font-weight: 600;
+}
+
+.container :global(.fc-event) {
+    border-radius: 6px;
+}
+
+.eventContent {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+    max-width: 100%;
+    padding: 5px 6px;
+    overflow: hidden;
+    line-height: 1.25;
+    color: inherit;
+}
+
+.eventTitle {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+
+    font-size: 0.8125rem;
+    font-weight: 600;
+    line-height: 1.25;
+
+    white-space: normal;
+    overflow-wrap: normal;
+    word-break: normal;
+    flex-shrink: 0;
+}
+
+.eventResources,
+.eventLocation {
+    font-size: 0.75rem;
+    font-weight: 400;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    flex-shrink: 0;
+}
+
+.eventTime {
+    font-size: 0.6875rem;
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    flex-shrink: 0;
+}
+
+@media (max-width: 900px) {
+    .container :global(.fc-header-toolbar) {
+        flex-wrap: wrap;
+        gap: 12px;
+    }
+}
+
+.container :global(.fc-timegrid-slot) {
+    height: 48px;
+}
+
+.container :global(.fc-timegrid-event) {
+    border-width: 0 0 0 3px;
+    border-style: solid;
+    border-radius: 6px;
+    box-shadow: none;
+}
+
+.container :global(.fc-timegrid-event-harness) {
+    margin-right: 2px;
+}
+
+.container :global(.fc-timegrid-event .fc-event-main) {
+    overflow: hidden;
+    height: 100%;
+}
+
+.container :global(.fc-timegrid-event .fc-event-main-frame) {
+    min-width: 0;
+}
+
+.container :global(.fc-event) {
+    cursor: pointer;
+}
+
+.container :global(.fc-event:focus-visible) {
+    outline: 2px solid
+    var(--mui-palette-primary-main, #B83B00);
+    outline-offset: 2px;
+}
+
+.container :global(.fc-daygrid-block-event) {
+    border-left-width: 3px;
+    border-radius: 4px;
+    margin-bottom: 2px;
+}
+
+.container :global(.fc-daygrid-event) .eventTitle {
+    -webkit-line-clamp: 2;
+    font-size: 0.75rem;
+}
+
+.container :global(.fc-daygrid-event) .eventContent {
+    padding: 3px 4px;
+    gap: 2px;
+}
+
+.container :global(.fc .fc-button-primary),
+.container :global(.fc .fc-button-primary:focus),
+.container :global(.fc .fc-button-primary:active),
+.container :global(.fc .fc-button-primary.fc-button-active),
+.container :global(.fc .fc-button-primary:not(:disabled):active:focus),
+.container :global(.fc .fc-button-primary:not(:disabled).fc-button-active:focus) {
+    box-shadow: none;
+}
+
+.container :global(.fc .fc-button-primary:focus:not(:focus-visible)) {
+    outline: none;
+}
+
+.container :global(.fc .fc-button-primary:focus-visible) {
+    outline: 2px solid
+    var(--mui-palette-primary-main, #B83B00);
+    outline-offset: 3px;
+    position: relative;
+    z-index: 2;
+}

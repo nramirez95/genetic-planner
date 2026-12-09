@@ -42,6 +42,7 @@ function createPlanningResponse(): PlanningSummary {
         id: 'planning-1',
         name: 'Academic test planning',
         templateType: 'ACADEMIC',
+        hasResult: false,
         horizonStart: '2026-12-07T08:00',
         horizonEnd: '2026-12-11T18:00',
         resources: [

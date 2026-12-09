@@ -35,7 +35,10 @@ class AcademicPlanningController(
             planningService.createConfiguration(configuration)
 
         val response =
-            planningApiMapper.toResponse(created)
+            planningApiMapper.toResponse(
+                configuration = created,
+                hasResult = false
+            )
 
         return ResponseEntity
             .created(
@@ -69,7 +72,10 @@ class AcademicPlanningController(
             )
 
         return ResponseEntity.ok(
-            planningApiMapper.toResponse(updated)
+            planningApiMapper.toResponse(
+                configuration = updated,
+                hasResult = false
+            )
         )
     }
 }

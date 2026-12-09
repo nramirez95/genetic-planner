@@ -6,6 +6,7 @@ data class PlanningResponse(
     val id: String,
     val name: String,
     val templateType: String?,
+    val hasResult: Boolean,
     val horizonStart: LocalDateTime,
     val horizonEnd: LocalDateTime,
     val resourceTypes: List<ResourceTypeResponse>,

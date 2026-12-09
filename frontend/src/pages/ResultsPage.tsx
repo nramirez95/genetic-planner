@@ -23,6 +23,7 @@ import {
 import {
     usePlanningResult,
 } from '../features/results/hooks/usePlanningResult';
+import {ScheduleVisualization} from "../features/results/components/ScheduleVisualization.tsx";
 
 interface MetricProps {
     label: string;
@@ -170,7 +171,7 @@ export default function ResultsPage() {
                 <AlertTitle>
                     {result.feasible
                         ? 'Feasible schedule'
-                        : 'Non-feasible schedule'}
+                        : 'Infeasible schedule'}
                 </AlertTitle>
 
                 {result.feasible
@@ -212,6 +213,11 @@ export default function ResultsPage() {
                 />
 
                 <Metric
+                    label="Soft penalty"
+                    value={result.softPenalty}
+                />
+
+                <Metric
                     label="Generations executed"
                     value={result.generationsExecuted}
                 />
@@ -225,6 +231,12 @@ export default function ResultsPage() {
             <Typography color="text.secondary">
                 The optimization result has been saved.
             </Typography>
+
+            <ScheduleVisualization
+                assignments={result.assignments}
+                constraintResults={result.constraintResults}
+                constraints={planning.data?.constraints}
+            />
 
             <Box>
                 <Button

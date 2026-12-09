@@ -33,7 +33,10 @@ class PlanningController(
         val created =
             planningService.createConfiguration(configuration)
         val response =
-            mapper.toResponse(created)
+            mapper.toResponse(
+                configuration = created,
+                hasResult = false
+            )
 
         return ResponseEntity
             .created(
@@ -45,9 +48,23 @@ class PlanningController(
     }
 
     @GetMapping
-    fun findAll(): List<PlanningResponse> =
-        planningService.findAllConfigurations()
-            .map(mapper::toResponse)
+    fun findAll(): List<PlanningResponse> {
+        val configurations =
+            planningService.findAllConfigurations()
+
+        val planningIdsWithResults =
+            planningService.findPlanningIdsWithResults(
+                configurations.map { it.problem.id }
+            )
+
+        return configurations.map { configuration ->
+            mapper.toResponse(
+                configuration = configuration,
+                hasResult =
+                    configuration.problem.id in planningIdsWithResults
+            )
+        }
+    }
 
     @GetMapping("/{id}")
     fun findById(
@@ -61,7 +78,10 @@ class PlanningController(
                     "Planning '$id' was not found."
                 )
 
-        return mapper.toResponse(configuration)
+        return mapper.toResponse(
+            configuration = configuration,
+            hasResult = planningService.hasResult(id)
+        )
     }
 
     @PutMapping("/{id}")
@@ -83,7 +103,10 @@ class PlanningController(
                     "Planning '$id' was not found."
                 )
 
-        return mapper.toResponse(updated)
+        return mapper.toResponse(
+            configuration = updated,
+            hasResult = false
+        )
     }
 
     @DeleteMapping("/{id}")

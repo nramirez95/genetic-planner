@@ -349,12 +349,21 @@ The stepper belongs to the Wizard, not to the global application shell.
 
 The Results screen uses:
 
-- Contextual header.
-- Summary of generated scheduling results.
-- Quality and feasibility indicators.
-- Calendar and alternative result views, where implemented.
+- Contextual planning header.
+- Feasibility feedback.
+- Optimization summary cards.
+- Calendar, Table and Constraint Details tabs.
+- Shared assignment details dialog.
+- Expandable constraint evaluations.
 
-Results require a wide content area suitable for schedule visualization.
+The optimization summary remains visible independently
+of the selected visualization.
+
+Results require a wide content area suitable for
+schedule visualization.
+
+The interface uses progressive disclosure to provide
+detailed information without overloading the main view.
 
 ### 7.5. Unknown routes
 
@@ -473,9 +482,122 @@ Use:
 
 FullCalendar is the primary calendar visualization library.
 
-Calendar event colors must have consistent meanings.
+The calendar follows the application typography,
+interactive colors and border conventions.
 
-Where color represents a resource, activity, or status, provide an additional way to identify it.
+Supported views are Month, Week and Day.
+
+Calendar events use deterministic activity colors.
+
+The event color identifies the activity visually and
+does not represent feasibility or constraint status.
+
+Event information prioritizes:
+
+1. Activity name.
+2. Assigned resources.
+3. Assigned location.
+4. Scheduling information.
+
+The available information depends on the selected
+view and event dimensions.
+
+Long content may be truncated when space is limited.
+
+Complete information remains accessible through the
+Assignment Details dialog and the assignment table.
+
+Calendar events are read-only.
+
+#### Activity color palette
+
+The activity palette uses soft backgrounds and darker
+foreground colors to maintain readability.
+
+| Background | Foreground |
+|---|---|
+| #FCE6D7 | #943500 |
+| #DCEFEB | #105E60 |
+| #EDE6F5 | #65458B |
+| #E0EAF5 | #345B88 |
+| #F5EACF | #76520A |
+| #E5EDDE | #456238 |
+| #F5E1E5 | #873D50 |
+| #EDE8E1 | #625344 |
+| #DEF1F2 | #225E6C |
+
+Activity colors are derived deterministically from
+activity identifiers.
+
+The same activity retains its assigned color across
+calendar views and the assignment details dialog.
+
+Different activities may share a color.
+
+Activity names remain the primary identification
+mechanism.
+
+#### Calendar controls
+
+Calendar navigation and view selection use the
+interactive primary color.
+
+The selected calendar view uses a darker state.
+
+Default FullCalendar focus shadows are removed.
+
+Keyboard focus remains visible through an explicit
+focus-visible outline.
+
+Calendar-specific styles are encapsulated in
+CSS Modules.
+
+### 9.7. Assignment details dialogs
+
+Assignment details dialogs use a structured layout
+with clearly differentiated information sections.
+
+The main activity header reuses the activity color
+from the calendar.
+
+Scheduling information emphasizes start time,
+end time and duration.
+
+Assigned resources and locations use compact
+entity cards with readable names and secondary
+type information.
+
+Resource cards adapt from a multi-column layout
+to a single-column layout on smaller screens.
+
+Dialogs provide explicit close actions and
+support standard keyboard dismissal.
+
+### 9.8. Constraint evaluations
+
+Constraint evaluations use expandable items to
+support progressive disclosure.
+
+HARD and SOFT constraints are displayed in
+separate sections.
+
+Satisfied constraints use success indicators.
+
+Violated HARD constraints use error indicators.
+
+Violated SOFT constraints communicate optimization
+preferences that have not been fully satisfied.
+
+Semantic colors are accompanied by textual
+status information.
+
+Violation counts, weights and penalties use
+consistent metric formatting.
+
+Related entities are represented using compact chips.
+
+Readable names are preferred, while technical
+identifiers remain available for traceability.
 
 ---
 
@@ -682,3 +804,4 @@ Screen-specific implementation details should remain within their corresponding 
 |---|---|
 | 1.0 | Initial visual design baseline: brand palette, typography, density, spacing, cards, responsive behavior |
 | 1.1 | Separated brand and interactive colors; revised primary, hover and semantic colors; strengthened accessibility and contrast rules |
+| 1.2 | Implemented Results design: calendar activity palette, schedule visualization tabs, assignment details, constraint breakdown, entity name resolution and calendar keyboard focus styling |

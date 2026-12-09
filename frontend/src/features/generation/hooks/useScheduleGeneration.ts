@@ -2,7 +2,11 @@ import {useEffect, useRef, useState,} from 'react';
 
 import {useNavigate} from 'react-router';
 
-import {useCreateAcademicPlanning, useUpdateAcademicPlanning,} from '../../plannings/hooks/usePlannings';
+import {
+    planningQueryKeys,
+    useCreateAcademicPlanning,
+    useUpdateAcademicPlanning,
+} from '../../plannings/hooks/usePlannings';
 
 import type {AcademicPlanningRequest,} from '../../plannings/types/academicPlanning';
 
@@ -247,6 +251,10 @@ export function useScheduleGeneration() {
                     resultQueryKeys.detail(request.id),
                     result,
                 );
+
+                await queryClient.invalidateQueries({
+                    queryKey: planningQueryKeys.all,
+                });
 
                 openResults(request.id);
                 return;

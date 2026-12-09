@@ -55,6 +55,12 @@ export default function DashboardPage() {
         navigate(`/planning/${encodeURIComponent(id)}`);
     };
 
+    const handleViewResults = (id: string) => {
+        navigate(
+            `/planning/${encodeURIComponent(id)}/results`,
+        );
+    };
+
     const handleDeleteRequest = (planning: PlanningSummary) => {
         deletePlanning.reset();
         setPlanningToDelete(planning);
@@ -169,6 +175,7 @@ export default function DashboardPage() {
                     onRetry={handleRetry}
                     onCreate={handleCreate}
                     onOpen={handleOpen}
+                    onViewResults={handleViewResults}
                     onDelete={handleDeleteRequest}
                 />
             </section>

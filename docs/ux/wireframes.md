@@ -99,6 +99,7 @@ It allows the user to:
 * Start a new planning problem.
 * Access existing planning problems when persistence is enabled.
 * Quickly understand the application purpose.
+* Access previously generated optimization results.
 
 ---
 
@@ -113,25 +114,36 @@ It allows the user to:
 │                                                                  │
 │ Create and optimise schedules using genetic algorithms.          │
 │                                                                  │
-│                                    [ + New Planning ]             │
+│                                    [ + New Planning ]            │
 │                                                                  │
 ├──────────────────────────────────────────────────────────────────┤
 │ Recent Planning Problems                                         │
 │                                                                  │
 │ ┌──────────────────────────────────────────────────────────────┐ │
-│ │ Computer Science Timetable                                  │ │
-│ │ Academic Scheduling                                        │ │
-│ │ Last modified: ...                           [ Open ]        │ │
+│ │ Computer Science Timetable                                   │ │
+│ │ Academic Scheduling                                          │ │
+│ │ Last modified: ...           [ Open ] [ View results ]       │ │
 │ └──────────────────────────────────────────────────────────────┘ │
 │                                                                  │
 │ ┌──────────────────────────────────────────────────────────────┐ │
-│ │ Office Weekly Shifts                                       │ │
-│ │ Work Shift Scheduling                                     │ │
+│ │ Office Weekly Shifts                                         │ │
+│ │ Work Shift Scheduling                                        │ │
 │ │ Last modified: ...                           [ Open ]        │ │
 │ └──────────────────────────────────────────────────────────────┘ │
 │                                                                  │
 └──────────────────────────────────────────────────────────────────┘
 ```
+
+### Result Availability
+
+The View results action depends on the existence of
+a persisted optimization result.
+
+Feasible and infeasible results are equally accessible.
+
+The same action is available from Planning Details.
+
+Viewing a result does not trigger genetic optimization.
 
 ---
 
@@ -794,167 +806,203 @@ Technical stack traces are not displayed.
 
 The Results screen is the main output of Genetic Planner.
 
-It must show both:
+It presents the generated schedule together with its
+feasibility and optimization quality.
 
-* The generated schedule.
-* The quality of the solution.
+## Implemented Design
 
----
+The Results screen contains:
 
-## Initial Implementation
-
-The initial Results implementation provides a summary of the
-persisted optimization result.
-
-    +---------------------------------------------+
-    | Computer Science Timetable                  |
-    | Feasible Schedule                           |
-    |                                             |
-    | Fitness       HARD          SOFT            |
-    | 35            0 violations  5 violations    |
-    |                                             |
-    | Time          Generations   Assignments     |
-    | 1.8 s         300           25              |
-    |                                             |
-    | The optimization result has been saved.     |
-    |                                             |
-    | [ Back to Dashboard ]                       |
-    +---------------------------------------------+
-
-The result is retrieved from the backend and remains available
-after refreshing the page.
-
-A retrieval failure provides a retry action that does not
-execute the Genetic Engine again.
-
-The following main wireframe and subsequent sections describe
-the target Results design, including advanced visualization
-and regeneration features.
+- Planning information.
+- Feasibility status.
+- Optimization summary.
+- Persisted result confirmation.
+- Schedule visualization.
+- Back to Dashboard action.
 
 ## Main Wireframe
 
-```text
-┌──────────────────────────────────────────────────────────────────┐
-│ Computer Science Timetable                         [ Regenerate ] │
-│                                                                  │
-│ ✓ Feasible Schedule                                               │
-│                                                                  │
-│ ┌─────────────┐ ┌─────────────┐ ┌─────────────┐ ┌─────────────┐ │
-│ │ Fitness     │ │ HARD        │ │ SOFT        │ │ Time        │ │
-│ │    35       │ │ 0 violations│ │ 5 violations│ │ 1.8 s       │ │
-│ └─────────────┘ └─────────────┘ └─────────────┘ └─────────────┘ │
-│                                                                  │
-│ [ Calendar ] [ Table ] [ Constraint Details ]                    │
-│                                                                  │
-│ ┌──────────────────────────────────────────────────────────────┐ │
-│ │          MON       TUE       WED       THU       FRI        │ │
-│ │ 09:00  Math      Physics    ...       ...        ...        │ │
-│ │                                                              │ │
-│ │ 10:00  Prog.     Math       ...       ...        ...        │ │
-│ │                                                              │ │
-│ │ 11:00  DB        Prog.      ...       ...        ...        │ │
-│ │                                                              │ │
-│ └──────────────────────────────────────────────────────────────┘ │
-│                                                                  │
-│                       [ Back to Dashboard ]                       │
-└──────────────────────────────────────────────────────────────────┘
-```
+    Computer Science Timetable
 
-The actual calendar will be implemented with FullCalendar.
+    Feasible Schedule
+
+    Fitness          HARD violations
+    35               0
+
+    SOFT violations  SOFT penalty
+    4                35
+
+    Execution time   Generations   Assignments
+    1.8 s            300           25
+
+    The optimization result has been saved.
+
+    Schedule
+
+    [ Calendar ] [ Table ] [ Constraint details ]
+
+    Selected visualization content
+
+    [ Back to Dashboard ]
+
+The optimization summary remains visible independently
+of the selected visualization.
+
+The calendar is implemented with FullCalendar.
+
+Month, Week and Day views are available.
+
+The current implementation is read-only.
+
+The detailed wireframes are available in:
+
+[Results Wireframes](../diagrams/wireframes/results.puml).
 
 ---
 
-# 19. Calendar Event
+# 19. Assignment Details
 
-Selecting an activity should reveal its details.
+Selecting an assignment from Calendar or Table opens
+a shared Assignment Details dialog.
 
-```text
-┌────────────────────────────────────┐
-│ Mathematics                        │
-│                                    │
-│ Monday                             │
-│ 09:00 – 10:00                      │
-│                                    │
-│ Teacher                            │
-│ Ana López                          │
-│                                    │
-│ Student Group                      │
-│ Group 1A                           │
-│                                    │
-│ Classroom                          │
-│ Room 101                           │
-│                                    │
-│                           [ Close ] │
-└────────────────────────────────────┘
-```
+    Assignment details                         [ X ]
+
+    Lesson
+    Computer Networks - Session 1
+
+    Schedule
+
+    Tuesday, 15 September 2026
+
+    Start          End          Duration
+    10:00          11:00        1 h
+
+    Assigned resources
+
+    Oliver Brown          Group B
+    Teacher               Student group
+
+    Location
+
+    Classroom B
+    Classroom
+
+                                        [ Close ]
+
+The activity header uses the same deterministic color
+as the corresponding calendar event.
+
+Resource and location types are formatted for
+readability.
+
+The dialog is independent of specific planning templates.
 
 ---
 
 # 20. Table View
 
-The same result can be represented as:
+The same optimization result can be represented as
+a chronological assignment table.
 
-```text
-┌──────────────────────────────────────────────────────────────────┐
-│ Activity      Day       Time         Resources         Location  │
-├──────────────────────────────────────────────────────────────────┤
-│ Mathematics  Monday    09–10        Ana, Group 1A     Room 101  │
-│ Programming  Monday    10–11        Carlos, Group 2A  Lab 1     │
-│ Physics      Tuesday   09–10        Ana, Group 1B     Lab 2     │
-└──────────────────────────────────────────────────────────────────┘
-```
+| Activity | Date | Time | Resources | Location |
+|---|---|---|---|---|
+| Mathematics | 14 Sep | 09:00-10:00 | Alice, Group A | Classroom A |
+| Programming | 14 Sep | 11:00-12:00 | Daniel, Group A | Computer Lab 1 |
+| Databases | 17 Sep | 11:00-12:00 | Emma, Group B | Computer Lab 2 |
 
-This provides an accessible alternative to calendar-only visualization.
+Each assignment provides access to its detailed
+information.
+
+The table provides an accessible alternative to
+calendar-only visualization.
 
 ---
 
 # 21. Constraint Breakdown
 
-The Results page should explain the fitness rather than showing only a number.
+The Results page explains the quality of the
+optimization outcome.
+
+Constraint evaluations are separated into HARD
+and SOFT sections.
+
+Each section provides aggregate violation counts
+and weighted penalties.
+
+Individual constraints are represented by expandable
+items.
 
 Example:
 
-```text
-┌───────────────────────────────────────────────────────────────┐
-│ Constraint Breakdown                                          │
-│                                                               │
-│ HARD                                                          │
-│ ✓ No overlapping assignments                    0 violations │
-│ ✓ Resource availability                        0 violations │
-│ ✓ Required resources                            0 violations │
-│                                                               │
-│ SOFT                                                          │
-│ Preferred time slots                          3 × 10 = 30    │
-│ Maximum consecutive activities                 1 × 5 = 5     │
-│                                                               │
-│ Total Fitness                                      35         │
-└───────────────────────────────────────────────────────────────┘
-```
+    HARD constraints
 
-This directly reflects the previously defined fitness model.
+    3 evaluated constraints
+    1 violation
+    Weighted penalty: 30000
+
+    No overlapping assignments       Satisfied
+
+    Required academic resources      Satisfied
+
+    Classroom capacity               1 violation
+
+        Violations          1
+        Weight              1000
+        Raw penalty         30
+        Weighted penalty    30000
+
+        Violation details
+
+        Classroom A has insufficient capacity
+        for Mathematics.
+
+        Required: 50
+        Available: 20
+
+        Penalty: 30
+
+        Related entities:
+        [ Mathematics ] [ Classroom A ]
+
+    SOFT constraints
+
+    No constraints of this type were evaluated.
+
+Violation details use readable entity names whenever
+they can be resolved unambiguously.
+
+Technical identifiers remain available for traceability.
+
+The frontend displays persisted evaluation values
+without recalculating penalties or fitness.
 
 ---
 
 # 22. Infeasible Result
 
-The Genetic Algorithm may return its best candidate even if it is not feasible.
+The Genetic Algorithm may return its best candidate
+even when no feasible solution has been found.
 
-The UI must make this clear.
+The interface clearly identifies the infeasible result.
 
-```text
-┌───────────────────────────────────────────────────────────────┐
-│ ⚠ Best solution found is not fully feasible                   │
-│                                                               │
-│ Fitness: 1035                                                 │
-│                                                               │
-│ HARD violations: 1                                            │
-│ SOFT violations: 3                                            │
-│                                                               │
-│ Review the constraint details before using this schedule.      │
-└───────────────────────────────────────────────────────────────┘
-```
+    WARNING: Infeasible schedule
 
-An infeasible result must never be visually presented as a valid schedule.
+    The generated schedule contains hard constraint
+    violations.
+
+    Review the constraint details before using
+    this schedule.
+
+    Fitness: 30000
+    HARD violations: 1
+    SOFT penalty: 0
+
+    [ Calendar ] [ Table ] [ Constraint details ]
+
+All visualization views remain available.
+
+An infeasible result must never be visually presented
+as a valid schedule.
 
 ---
 
@@ -1006,6 +1054,11 @@ The wireframes map naturally to the selected frontend strategy.
 | Schedule table      | MUI Table                   |
 | Result tabs         | MUI Tabs                    |
 | Dialogs             | MUI Dialog                  |
+| Assignment details | MUI Dialog |
+| Constraint breakdown | MUI Accordion |
+| Related entities | MUI Chip |
+| Feasibility feedback | MUI Alert |
+| Calendar controls | FullCalendar toolbar |
 
 ---
 
@@ -1013,39 +1066,58 @@ The wireframes map naturally to the selected frontend strategy.
 
 ```text
 Dashboard
-    │
-    └── New Planning
-             │
-             ▼
-      Template Selection
-             │
-             ▼
-       Planning Wizard
-             │
-             ├── Basics
-             ├── Resources
-             ├── Activities
-             ├── Time Slots & Locations
-             ├── Constraints
-             ├── Optimization
-             └── Review
-                    │
-                    ▼
-                 Generate
-                    │
-                    ▼
-                Generating
-                    │
-                    ▼
-                  Results
-                    │
-              ┌─────┴───────┐
-              ▼             ▼
-          Calendar         Table
-              │
-              ▼
-      Constraint Details
+    |
+    +-- New Planning
+    |       |
+    |       v
+    |   Template Selection
+    |       |
+    |       v
+    |   Planning Wizard
+    |       |
+    |       +-- Basics
+    |       +-- Resources
+    |       +-- Activities
+    |       +-- Time Slots & Locations
+    |       +-- Constraints
+    |       +-- Optimization
+    |       +-- Review
+    |               |
+    |               v
+    |           Generate
+    |               |
+    |               v
+    |           Generating
+    |               |
+    |               |
+    +-- Existing Planning
+    |       |       |
+    |       +-- Planning Details
+    |       |       |
+    |       +-- View results
+    |               |
+    |               v
+    +------------ Results
+                    |
+                    +-- Optimization Summary
+                    |
+                    +-- Calendar
+                    |       |
+                    |       +-- Assignment Details
+                    |
+                    +-- Table
+                    |       |
+                    |       +-- Assignment Details
+                    |
+                    +-- Constraint Details
+                    |
+                    +-- Back to Dashboard
 ```
+
+Results retrieval is independent of schedule generation.
+
+The visualization views consume the same persisted
+optimization result.
 
 ---
 
@@ -1106,6 +1178,27 @@ The calendar provides graphical understanding while the table provides precise a
 ## WF13 — Infeasible schedules are clearly identified
 
 The best genetic candidate must not be presented as a valid schedule when HARD violations remain.
+
+## WF14 — Persisted results can be revisited
+
+Users can inspect previously generated results without
+reconfiguring the planning problem or executing
+optimization again.
+
+## WF15 — Assignment inspection is shared
+
+Calendar and Table provide access to the same
+Assignment Details dialog.
+
+This maintains consistent information across
+visualization modes.
+
+## WF16 — Constraint explanations prioritize readability
+
+Readable entity names are preferred over technical
+identifiers when an unambiguous resolution is possible.
+
+Original identifiers remain available for traceability.
 
 ---
 

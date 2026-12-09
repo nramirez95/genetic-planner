@@ -1,46 +1,7 @@
-@startsalt
+@startsalt results-calendar
 {
   {+
     Computer Science Timetable
-    [ Regenerate ]
-  }
-
-  {
-    "✓ Feasible Schedule"
-  }
-
-  {
-    { Fitness | 35 }
-    |
-    { HARD | 0 violations }
-    |
-    { SOFT | 5 violations }
-    |
-    { Time | 1.8 s }
-  }
-
-  {
-    [ Calendar ] | [ Table ] | [ Constraint Details ]
-  }
-
-  {+
-    {
-      Time | Monday | Tuesday | Wednesday | Thursday | Friday
-      09:00 | Mathematics | Physics | ... | ... | ...
-      10:00 | Programming | Mathematics | ... | ... | ...
-      11:00 | Databases | Programming | ... | ... | ...
-    }
-  }
-
-  [ Back to Dashboard ]
-}
-@endsalt
-
-@startsalt results-initial
-{
-  {+
-    Computer Science Timetable
-
     Feasible Schedule
   }
 
@@ -49,7 +10,9 @@
     |
     { HARD | 0 violations }
     |
-    { SOFT | 5 violations }
+    { SOFT | 4 violations }
+    |
+    { SOFT penalty | 35 }
   }
 
   {
@@ -60,8 +23,29 @@
     { Assignments | 25 }
   }
 
-  {
-    The optimization result has been saved.
+  The optimization result has been saved.
+
+  {+
+    Schedule
+    Explore the generated schedule, assignments
+    and constraint evaluations.
+
+    [ Calendar ] | [ Table ] | [ Constraint details ]
+
+    {
+      [ Previous ] | 14 - 20 September 2026 | [ Next ]
+    }
+
+    {
+      [ Month ] | [ Week ] | [ Day ]
+    }
+
+    {#
+      Time | Mon | Tue | Wed | Thu | Fri
+      09:00 | Mathematics | Physics | | |
+      10:00 | Programming | Mathematics | | |
+      11:00 | Databases | Programming | | |
+    }
   }
 
   [ Back to Dashboard ]
@@ -69,40 +53,137 @@
 @endsalt
 
 
-@startsalt results-target
+@startsalt results-table
+{
+  {+
+    Schedule
+
+    [ Calendar ] | [ Table ] | [ Constraint details ]
+
+    {#
+      Activity | Date | Time | Resources | Location | Details
+      Mathematics | 14 Sep | 09:00 - 10:00 | Alice, Group A | Classroom A | [ View ]
+      Programming | 14 Sep | 11:00 - 12:00 | Daniel, Group A | Computer Lab 1 | [ View ]
+      Databases | 17 Sep | 11:00 - 12:00 | Emma, Group B | Computer Lab 2 | [ View ]
+    }
+  }
+}
+@endsalt
+
+
+@startsalt results-constraints
+{
+  {+
+    Schedule
+
+    [ Calendar ] | [ Table ] | [ Constraint details ]
+
+    Hard constraints
+    Mandatory requirements that determine schedule feasibility.
+
+    3 evaluated constraints
+    1 violation
+    Weighted penalty: 30000
+
+    {+
+      No overlapping assignments | Satisfied
+    }
+
+    {+
+      Required academic resources | Satisfied
+    }
+
+    {+
+      Classroom capacity | 1 violation
+
+      {#
+        Violations | Weight | Raw penalty | Weighted penalty
+        1 | 1000 | 30 | 30000
+      }
+
+      Violation details
+
+      Location Classroom A has insufficient capacity
+      for Mathematics: required 50, available 20.
+
+      Penalty: 30
+
+      Related entities
+      { Mathematics | Classroom A }
+    }
+
+    Soft constraints
+    Preferences and quality criteria used to optimize the schedule.
+
+    No constraints of this type were evaluated.
+  }
+}
+@endsalt
+
+
+@startsalt assignment-details
+{
+  {+
+    Assignment details | [ X ]
+
+    {+
+      Lesson
+      Computer Networks - Session 1
+    }
+
+    {+
+      Schedule
+
+      Tuesday, 15 September 2026
+
+      {#
+        Start | End | Duration
+        10:00 | 11:00 | 1 h
+      }
+    }
+
+    {+
+      Assigned resources
+
+      {#
+        Oliver Brown | Group B
+        Teacher | Student group
+      }
+    }
+
+    {+
+      Location
+      Classroom B
+      Classroom
+    }
+
+    [ Close ]
+  }
+}
+@endsalt
+
+
+@startsalt results-infeasible
 {
   {+
     Computer Science Timetable
-    [ Regenerate ]
-  }
 
-  {
-    Feasible Schedule
-  }
+    WARNING: Infeasible schedule
 
-  {
-    { Fitness | 35 }
-    |
-    { HARD | 0 violations }
-    |
-    { SOFT | 5 violations }
-    |
-    { Time | 1.8 s }
-  }
+    The generated schedule contains hard constraint violations.
+    Review the constraint details before using this schedule.
 
-  {
-    [ Calendar ] | [ Table ] | [ Constraint Details ]
-  }
-
-  {+
     {
-      Time | Monday | Tuesday | Wednesday | Thursday | Friday
-      09:00 | Mathematics | Physics | ... | ... | ...
-      10:00 | Programming | Mathematics | ... | ... | ...
-      11:00 | Databases | Programming | ... | ... | ...
+      { Fitness | 30000 }
+      |
+      { HARD | 1 violation }
+      |
+      { SOFT penalty | 0 }
     }
-  }
 
-  [ Back to Dashboard ]
+    [ Calendar ] | [ Table ] | [ Constraint details ]
+
+    [ Back to Dashboard ]
+  }
 }
 @endsalt

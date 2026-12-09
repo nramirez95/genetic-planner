@@ -56,6 +56,12 @@
     flex-wrap: wrap;
 }
 
+.resultStatus {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
 @media (max-width: 600px) {
     .content {
         padding: 16px;

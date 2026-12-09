@@ -206,6 +206,43 @@ Backend
 
 The UI does not instantiate or manipulate Jenetics objects.
 
+### Results Visualization
+
+The frontend provides a dedicated Results feature for
+inspecting persisted optimization outcomes.
+
+The feature includes:
+
+- Optimization summary and feasibility indicators.
+- FullCalendar-based schedule visualization.
+- Chronologically ordered assignment tables.
+- Assignment details.
+- HARD and SOFT constraint evaluation breakdown.
+- Presentation-level entity name resolution.
+
+All visualization components consume the persisted
+optimization result through the REST API.
+
+The frontend does not execute genetic optimization,
+evaluate constraints or recalculate fitness.
+
+Planning responses expose result availability through
+the `hasResult` property, allowing the Dashboard and
+Planning Details page to provide access to existing
+optimization results.
+
+Result availability for planning collections is retrieved
+in batches, avoiding an additional result lookup for
+each planning.
+
+The Results feature remains independent of specific
+planning templates.
+
+Detailed responsibilities and implementation decisions
+are described in:
+
+[Results Visualization](results-visualization.md).
+
 ---
 
 # 7. REST API Layer

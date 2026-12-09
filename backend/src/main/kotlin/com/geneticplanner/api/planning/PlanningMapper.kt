@@ -149,7 +149,8 @@ class PlanningApiMapper(
      * optimization configuration.
      */
     fun toResponse(
-        configuration: PlanningConfiguration
+        configuration: PlanningConfiguration,
+        hasResult: Boolean = false
     ): PlanningResponse {
 
         val problem = configuration.problem
@@ -158,6 +159,7 @@ class PlanningApiMapper(
             id = problem.id,
             name = problem.name,
             templateType = problem.templateType,
+            hasResult = hasResult,
             horizonStart = problem.planningHorizon.start,
             horizonEnd = problem.planningHorizon.end,
 

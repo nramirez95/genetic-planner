@@ -28,6 +28,7 @@ interface PlanningListProps {
     onCreate: () => void;
     onOpen: (id: string) => void;
     onDelete: (planning: PlanningSummary) => void;
+    onViewResults: (id: string) => void;
 }
 
 export function PlanningList({
@@ -37,6 +38,7 @@ export function PlanningList({
                                  onRetry,
                                  onCreate,
                                  onOpen,
+                                 onViewResults,
                                  onDelete,
                              }: PlanningListProps) {
     if (isLoading) {
@@ -112,6 +114,7 @@ export function PlanningList({
                     key={planning.id}
                     planning={planning}
                     onOpen={onOpen}
+                    onViewResults={onViewResults}
                     onDelete={onDelete}
                 />
             ))}

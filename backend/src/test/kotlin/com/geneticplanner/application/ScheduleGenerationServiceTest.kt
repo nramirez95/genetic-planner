@@ -635,5 +635,17 @@ class ScheduleGenerationServiceTest {
                 savedResult = null
             }
         }
+
+        override fun existsByPlanningProblemId(
+            planningProblemId: String
+        ): Boolean =
+            findByPlanningProblemId(planningProblemId) != null
+
+        override fun findPlanningProblemIdsWithResults(
+            planningProblemIds: Collection<String>
+        ): Set<String> =
+            planningProblemIds
+                .filter { existsByPlanningProblemId(it) }
+                .toSet()
     }
 }

@@ -15,8 +15,8 @@ import {
 
 import {
     ArrowBackOutlined,
-    CalendarMonthOutlined,
-    RefreshOutlined,
+    CalendarMonthOutlined, CheckCircle,
+    RefreshOutlined, ScheduleOutlined,
 } from '@mui/icons-material';
 
 import { usePlanning } from '../features/plannings/hooks/usePlannings';
@@ -127,6 +127,48 @@ export default function PlanningDetailPage() {
                     variant="outlined"
                     color="secondary"
                 />
+            </Box>
+
+            <Box className={styles.resultActions}>
+                <Button
+                    variant="contained"
+                    startIcon={<CalendarMonthOutlined />}
+                    disabled={!planning.hasResult}
+                    onClick={() =>
+                        navigate(
+                            `/planning/${encodeURIComponent(planning.id)}/results`,
+                        )
+                    }
+                >
+                    View results
+                </Button>
+
+                <Box className={styles.resultStatus}>
+                    {planning.hasResult ? (
+                        <CheckCircle
+                            fontSize="small"
+                            color="success"
+                        />
+                    ) : (
+                        <ScheduleOutlined
+                            fontSize="small"
+                            color="action"
+                        />
+                    )}
+
+                    <Typography
+                        variant="body2"
+                        color={
+                            planning.hasResult
+                                ? 'success.main'
+                                : 'text.secondary'
+                        }
+                    >
+                        {planning.hasResult
+                            ? 'Results available'
+                            : 'No results yet'}
+                    </Typography>
+                </Box>
             </Box>
 
             <Box className={styles.metrics}>

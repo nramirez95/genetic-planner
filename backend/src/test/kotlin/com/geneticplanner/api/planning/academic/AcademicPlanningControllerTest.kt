@@ -12,6 +12,7 @@ import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.header
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath
 import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
@@ -71,6 +72,7 @@ class AcademicPlanningControllerTest {
                 jsonPath("$.optimizationConfiguration.populationSize")
                     .value(20)
             )
+            .andExpect(jsonPath("$.hasResult").value(false))
 
         // Verify that the planning was persisted.
         mockMvc.perform(
@@ -102,6 +104,7 @@ class AcademicPlanningControllerTest {
                 jsonPath("$.optimizationConfiguration.generationLimit")
                     .value(30)
             )
+            .andExpect(jsonPath("$.hasResult").value(false))
     }
 
     @Test
@@ -400,6 +403,75 @@ class AcademicPlanningControllerTest {
                 jsonPath("$.constraints[0].allowedDifference")
                     .value(1)
             )
+    }
+
+    @Test
+    fun `should report result availability for an infeasible academic schedule`() {
+        val request = validAcademicPlanningJson()
+            .replace(
+                "\"capacity\": 30",
+                "\"capacity\": 15"
+            )
+
+        mockMvc.perform(
+            post("/api/plannings/from-template/academic")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(request)
+        )
+            .andExpect(status().isCreated)
+            .andExpect(jsonPath("$.hasResult").value(false))
+
+        mockMvc.perform(
+            post("/api/plannings/$PLANNING_ID/generate-initial")
+        )
+            .andExpect(status().isNoContent)
+
+        mockMvc.perform(
+            get("/api/plannings/$PLANNING_ID/result")
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.feasible").value(false))
+
+        mockMvc.perform(
+            get("/api/plannings/$PLANNING_ID")
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.hasResult").value(true))
+    }
+
+    @Test
+    fun `should invalidate result availability after academic update`() {
+        mockMvc.perform(
+            post("/api/plannings/from-template/academic")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(validAcademicPlanningJson())
+        )
+            .andExpect(status().isCreated)
+
+        mockMvc.perform(
+            post("/api/plannings/$PLANNING_ID/generate-initial")
+        )
+            .andExpect(status().isNoContent)
+
+        val updatedRequest = validAcademicPlanningJson()
+            .replace(
+                "Academic test planning",
+                "Updated academic planning"
+            )
+
+        mockMvc.perform(
+            put("/api/plannings/from-template/academic/$PLANNING_ID")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(updatedRequest)
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.hasResult").value(false))
+
+        mockMvc.perform(
+            get("/api/plannings/$PLANNING_ID")
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.hasResult").value(false))
     }
 
     private fun deleteTestPlanning() {

@@ -174,7 +174,7 @@ class PlanningService(
                 persistencePort.deleteById(id)
 
                 true
-            } ?: false
+            }
         }
 
     @Transactional(readOnly = true)
@@ -207,4 +207,16 @@ class PlanningService(
                             .findByPlanningProblemId(problem.id)
                 )
             }
+
+    @Transactional(readOnly = true)
+    fun hasResult(planningId: String): Boolean =
+        optimizationResultPersistencePort
+            .existsByPlanningProblemId(planningId)
+
+    @Transactional(readOnly = true)
+    fun findPlanningIdsWithResults(
+        planningIds: Collection<String>
+    ): Set<String> =
+        optimizationResultPersistencePort
+            .findPlanningProblemIdsWithResults(planningIds)
 }

@@ -45,4 +45,25 @@ class OptimizationResultJpaAdapter(
             planningProblemId
         )
     }
+
+    @Transactional(readOnly = true)
+    override fun existsByPlanningProblemId(
+        planningProblemId: String
+    ): Boolean =
+        repository.existsById(planningProblemId)
+
+    @Transactional(readOnly = true)
+    override fun findPlanningProblemIdsWithResults(
+        planningProblemIds: Collection<String>
+    ): Set<String> {
+        if (planningProblemIds.isEmpty()) {
+            return emptySet()
+        }
+
+        return repository
+            .findPlanningProblemIdsWithResults(
+                planningProblemIds
+            )
+            .toSet()
+    }
 }

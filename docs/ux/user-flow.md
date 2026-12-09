@@ -136,38 +136,51 @@ The expected user actions are:
 
 ## Purpose
 
-Provide the entry point to Genetic Planner and allow the user to start a new planning problem.
+Provide the entry point to Genetic Planner and allow
+users to create, manage and revisit planning problems.
 
 ## Information displayed
 
-The Dashboard should contain:
+The Dashboard contains:
 
-* Application name and short description.
-* **New Planning** primary action.
-* Available or recent planning problems, if persistence is implemented.
-* Quick access to previously generated results, if available.
-
-For the initial MVP, the Dashboard may remain intentionally simple.
+- Application name and short description.
+- New Planning primary action.
+- Persisted planning problems.
+- Actions for opening and deleting planning problems.
+- Access to previously generated optimization results.
 
 Example:
 
-```text
-┌─────────────────────────────────────────────┐
-│ Genetic Planner                             │
-│                                             │
-│ Generate optimized schedules using          │
-│ genetic algorithms.                         │
-│                                             │
-│          [ + New Planning ]                 │
-│                                             │
-│ Recent Planning                             │
-│ -----------------------------------------   │
-│ Academic Schedule 2026       [Open]         │
-│                                             │
-└─────────────────────────────────────────────┘
-```
+    Genetic Planner
 
-If persistence is not implemented in the first MVP iteration, the Recent Planning section can be omitted.
+    Dashboard
+
+    Generate optimized schedules using genetic algorithms.
+
+                              [ + New Planning ]
+
+    Computer Science Timetable
+    Academic Scheduling
+
+    [ Open ] [ View results ] [ Delete ]
+
+## Access to Persisted Results
+
+The View results action is available when the planning
+has a persisted optimization result.
+
+Result availability is independent of feasibility.
+
+Both feasible and infeasible results can be inspected.
+
+Users can also access the persisted result from the
+Planning Details page.
+
+Opening an existing result does not execute the
+Genetic Engine again.
+
+Updating a planning configuration invalidates its
+previous optimization result.
 
 ---
 
@@ -781,94 +794,115 @@ being maintained exclusively in frontend state.
 
 ## Purpose
 
-Present the generated schedule and allow the user to understand its quality.
+Present the generated schedule and allow users to
+understand its quality, feasibility and assignments.
 
-The primary element should be the schedule itself.
+The Results interface is independent of the selected
+planning template.
 
-For Academic Scheduling, the preferred visualization is a timetable/calendar view.
-
-Example:
-
-```text
-          Monday          Tuesday
-
-09:00     Mathematics     English
-          1A              1A
-          Room 101        Room 102
-
-10:00     English         Mathematics
-          1A              1A
-          Room 102        Room 101
-```
-
-For Work Shift Scheduling, the result may use a shift-oriented table:
-
-```text
-                Morning       Afternoon
-
-Monday          Ana           Pedro
-Tuesday         Laura         Ana
-Wednesday       Pedro         Laura
-```
-
----
+It combines an optimization summary with graphical
+and tabular schedule representations.
 
 ## 13.1 Solution Quality
 
-The Results page should also display basic optimization information.
+The optimization summary displays:
 
-Example:
-
-```text
-Solution Quality
-
-Hard violations: 0
-Soft violations: 2
-Fitness: 0.94
-```
-
-The exact fitness representation will depend on the final fitness model.
-
-Hard constraint violations should be clearly highlighted because they may indicate that the generated schedule is not fully feasible.
-
----
-
-## 13.2 Result Actions
-
-Depending on the implemented MVP scope, possible actions include:
-
-```text
-[ Generate Again ]
-[ Edit Configuration ]
-[ Back to Dashboard ]
-```
-
-Export functionality is not required for the initial MVP and may be added later.
-
-## 13.3 Initial Results Implementation
-
-The first Results implementation displays persisted optimization
-metrics and feasibility information.
-
-The available information includes:
-
-- Planning name.
+- Feasibility.
 - Fitness.
-- HARD and SOFT violation counts.
+- HARD constraint violations.
+- SOFT constraint violations.
+- SOFT penalty.
 - Execution time.
 - Executed generations.
 - Assignment count.
 
-Both feasible and non-feasible results are displayed.
+The displayed values originate from the persisted
+optimization result.
 
-Refreshing the page retrieves the existing persisted result.
+An infeasible schedule is clearly identified and
+remains available for inspection.
 
-If result retrieval fails, the user can retry the read operation
-without executing optimization again.
+## 13.2 Schedule Visualization
 
-Calendar visualization, assignment tables, detailed constraint
-explanations and regeneration controls remain part of the target
-Results design and are implemented in subsequent development tasks.
+The Results interface provides three complementary views:
+
+### Calendar
+
+The calendar provides Month, Week and Day views.
+
+Assignments are displayed according to their assigned
+time slots.
+
+The calendar initially opens at the earliest assignment.
+
+Activities use deterministic colors to support
+visual identification.
+
+### Table
+
+The table provides a chronological representation
+of the generated assignments.
+
+It displays activity, date, time, resources and
+location information.
+
+The table provides an alternative when calendar
+space limits the visibility of individual assignments.
+
+### Constraint Details
+
+Constraint evaluations are separated into HARD and
+SOFT categories.
+
+Users can inspect individual constraint evaluations,
+violation counts, weights and penalties.
+
+Violation messages display readable entity names
+when they can be resolved unambiguously.
+
+## 13.3 Assignment Inspection
+
+Selecting an assignment from Calendar or Table opens
+the Assignment Details dialog.
+
+The dialog displays:
+
+- Activity name and type.
+- Start and end date-time.
+- Duration.
+- Assigned resources.
+- Assigned location.
+
+Closing the dialog returns the user to the
+corresponding Results view.
+
+## 13.4 Result Actions
+
+The current Results implementation supports:
+
+- Changing the schedule visualization.
+- Navigating between calendar dates.
+- Inspecting individual assignments.
+- Expanding constraint evaluation details.
+- Retrying failed result retrieval.
+- Returning to the Dashboard.
+
+Explicit regeneration, manual assignment editing
+and export are outside the current implementation.
+
+## 13.5 Revisiting Results
+
+Previously generated results can be accessed through
+the Dashboard or Planning Details page.
+
+Refreshing the Results page retrieves the existing
+persisted optimization result.
+
+Viewing or retrieving a result does not execute
+optimization again.
+
+If the result no longer exists, the interface
+communicates its unavailability.
 
 ---
 
@@ -929,11 +963,28 @@ The Review page should provide direct access to editable configuration sections.
 
 ### Results navigation
 
-From Results, the user should be able to:
+Users can access Results through:
 
-* Return to the planning configuration.
-* Generate another solution.
-* Return to the Dashboard.
+- Successful completion of schedule generation.
+- The Dashboard, when a persisted result exists.
+- Planning Details, when a persisted result exists.
+- Direct navigation to the Results route.
+
+The Results route is:
+
+    /planning/:id/results
+
+Users can switch between Calendar, Table and
+Constraint Details without executing optimization.
+
+From Results, users can return to the Dashboard.
+
+Previously generated results remain available until
+the corresponding planning configuration is updated
+or deleted.
+
+Browser refresh and retrieval retries do not
+generate a new schedule.
 
 ### Browser navigation
 

@@ -329,23 +329,38 @@ A non-feasible result is a valid optimization outcome and is persisted in the sa
 
 ## 14. Results Interface
 
-The initial Results interface retrieves the persisted optimization result.
+The Results interface retrieves the persisted optimization
+result after successful generation.
 
-It displays:
+Previously generated results can also be accessed from
+the Dashboard and Planning Details page.
 
-- Planning name.
+The interface provides:
+
+- Planning information.
 - Feasibility status.
-- Fitness.
-- HARD and SOFT violation counts.
-- Execution time.
-- Executed generations.
-- Assignment count.
+- Optimization metrics.
+- Calendar visualization.
+- Assignment table.
+- Assignment details.
+- HARD and SOFT constraint breakdown.
 
-A non-feasible result is clearly identified.
+A non-feasible result is clearly identified and remains
+available for inspection.
 
-Result retrieval errors can be retried without executing optimization again.
+Result retrieval errors can be retried without executing
+optimization again.
 
-Advanced calendar visualization, assignment tables, detailed constraint explanations and explicit regeneration controls belong to subsequent frontend development.
+Viewing a persisted result does not modify the planning
+configuration or the optimization outcome.
+
+Explicit regeneration controls are outside the current
+Results visualization implementation.
+
+The visualization architecture and presentation decisions
+are described in:
+
+[Results Visualization](results-visualization.md).
 
 ## 15. Testing Strategy
 
