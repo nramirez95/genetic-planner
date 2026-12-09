@@ -182,6 +182,36 @@ Genetic Engine again.
 Updating a planning configuration invalidates its
 previous optimization result.
 
+## Dashboard States
+
+The Dashboard distinguishes between:
+
+- Loading persisted planning problems.
+- No planning problems available.
+- Successfully retrieved planning problems.
+- Planning retrieval failure.
+
+When retrieval fails, the user receives an understandable
+error message and an explicit retry action.
+
+An empty planning list is not considered an error.
+
+## Planning Deletion
+
+Deleting a planning requires explicit user confirmation.
+
+While deletion is in progress, conflicting dialog actions
+are disabled.
+
+If deletion is confirmed, the Dashboard is updated and
+a success notification is displayed.
+
+If the deletion outcome is uncertain, the application
+provides an explicit status verification action.
+
+The deletion recovery workflow is described in
+[Planning Deletion Error](#1610-planning-deletion-error).
+
 ---
 
 # 5. Step 2 — New Planning / Choose Template
@@ -722,8 +752,38 @@ The main action is:
 [ Generate Schedule ]
 ```
 
-Generation should only be enabled when the planning problem passes structural validation.
+## Complete Configuration Validation
 
+The Review step validates the complete wizard configuration
+before allowing schedule generation.
+
+Validation includes:
+
+- Required configuration information.
+- Planning horizon consistency.
+- Resource and activity configuration.
+- Teaching periods and locations.
+- Entity reference consistency.
+- Constraint parameters.
+- Optimization parameters.
+
+Validation issues are grouped by configuration section.
+
+The user can navigate directly to the affected section,
+correct the configuration and return to Review.
+
+Previously entered information is preserved while
+navigating between configuration steps.
+
+Complete frontend validation is performed again before
+submitting the generation request.
+
+The backend independently validates the planning structure
+before persistence and its generation readiness before
+executing the Genetic Engine.
+
+A valid configuration does not guarantee that a feasible
+schedule will be found.
 ---
 
 # 12. Step 6 — Generate
@@ -994,9 +1054,31 @@ When technically feasible, browser Back/Forward navigation should not unexpected
 
 # 16. Validation and Main Error Scenarios
 
-Validation should occur before schedule generation whenever possible.
+Validation should occur as early as possible throughout
+the planning configuration workflow.
 
-Errors are divided into configuration errors, feasibility problems, generation errors, and unexpected system errors.
+The frontend provides immediate validation feedback,
+while the backend remains authoritative.
+
+The application distinguishes between:
+
+- Configuration validation errors.
+- Invalid entity references.
+- Planning generation readiness problems.
+- Infeasible optimization results.
+- Request and communication errors.
+- Conflicting planning operations.
+- Uncertain operation outcomes.
+- Unexpected application errors.
+
+Structural validation, generation validation and schedule
+feasibility represent different concepts.
+
+A structurally valid planning may be incomplete and
+therefore not ready for optimization.
+
+An infeasible optimization result is a valid execution
+outcome and must not be treated as an application failure.
 
 ---
 
@@ -1053,6 +1135,24 @@ Mathematics 1A references teacher "Ana", which is no longer available.
 [ Edit Activity ]
 ```
 
+Invalid references may also affect resource requirements,
+allowed teaching periods, classrooms and constraint
+configuration.
+
+References invalidated by changes to previously completed
+wizard steps are detected during complete configuration
+validation.
+
+Invalid references are identified so that the user can
+remove or correct them.
+
+The backend independently validates entity references
+before persisting the planning configuration.
+
+An invalid update does not replace the previously
+persisted configuration or invalidate its existing
+optimization result.
+
 ---
 
 ## 16.4 No Valid Time Slots
@@ -1065,7 +1165,11 @@ Example:
 Mathematics 1A cannot be assigned to any available teaching period.
 ```
 
-Generation should be prevented when this can be determined during structural validation.
+Generation must be prevented when no valid assignment
+candidates are available.
+
+This condition is checked during generation validation,
+before executing the Genetic Engine.
 
 ---
 
@@ -1122,15 +1226,25 @@ Best solution:
 2 soft constraint violations
 ```
 
-When possible, the violations should be listed so the user can modify the configuration.
+The infeasible optimization result is persisted and
+displayed through the Results interface.
 
-Possible actions:
+The user can inspect:
 
-```text
-[ Review Constraints ]
-[ Edit Planning ]
-[ Generate Again ]
-```
+- The feasibility warning.
+- The optimization summary.
+- The generated assignments.
+- HARD and SOFT constraint evaluations.
+- Individual constraint violation details.
+
+The user can return to the Dashboard to inspect the
+corresponding planning configuration.
+
+An infeasible result does not trigger an automatic
+generation retry.
+
+Explicit regeneration and manual assignment editing
+are outside the current implementation.
 
 ---
 
@@ -1188,6 +1302,131 @@ Retrying result retrieval does not trigger a new optimization.
 
 The user may also return to the Dashboard.
 
+## 16.10 Planning Deletion Error
+
+Planning deletion may fail because of an operation
+conflict, communication failure or unexpected server error.
+
+### Confirmed Deletion
+
+A successful deletion or an HTTP 404 response to the
+deletion request is considered a completed operation.
+
+The Dashboard is updated and a success notification
+is displayed.
+
+### Operation Conflict
+
+If another operation is active for the same planning,
+the user receives a conflict message.
+
+The user may explicitly retry deletion later.
+
+### Uncertain Deletion Outcome
+
+A network failure, timeout or unexpected server failure
+may prevent the application from determining whether
+the planning was deleted.
+
+The user is offered the following action:
+
+```text
+[ Check status ]
+```
+
+The application checks whether the planning still exists.
+
+| Verification result | Available behavior |
+|---|---|
+| Planning exists | Allow an explicit deletion retry |
+| Planning no longer exists | Complete deletion |
+| Verification fails | Keep Check status available |
+
+The application does not automatically repeat an
+uncertain deletion request.
+
+Status verification represents the observed server state
+at the time of the request.
+
+It does not guarantee that no concurrent operation
+remains active.
+
+### Deletion Recovery Flow
+
+```mermaid
+flowchart TD
+    A[Delete planning] --> B[Confirmation]
+    B --> C[Deletion request]
+    C --> D{Request outcome}
+
+    D -->|204 or 404| E[Update Dashboard]
+    D -->|409| F[Conflict message]
+    D -->|Uncertain| G[Check status]
+    D -->|Other confirmed failure| K[Display error]
+
+    G --> H{Verification result}
+
+    H -->|Planning exists| I[Allow explicit retry]
+    H -->|Planning not found| E
+    H -->|Verification failed| G
+
+    I -->|User retries| C
+    F -->|User retries| C
+
+    E --> J[Success notification]
+```
+## 16.11 Planning Retrieval Error
+
+Planning retrieval may fail when accessing the Dashboard
+or Planning Details page.
+
+The application distinguishes between:
+
+- Loading planning information.
+- An empty planning collection.
+- A planning that no longer exists.
+- A communication or backend failure.
+
+When a requested planning does not exist, the interface
+communicates that the planning is unavailable.
+
+A missing planning is not presented as a connection error.
+
+When retrieval fails because of a communication or
+backend failure, the user is offered an explicit retry
+action.
+
+The user may also return to the Dashboard when accessing
+an individual planning.
+
+Communication failures must not leave the interface
+in an indefinite loading state.
+
+## 16.12 Unexpected Application Error
+
+An unexpected frontend rendering failure may prevent
+the normal application interface from being displayed.
+
+An application-level Error Boundary provides a safe
+fallback interface.
+
+The fallback:
+
+- Communicates that an unexpected error occurred.
+- Provides recovery actions.
+- Avoids displaying technical exception details.
+- Avoids exposing stack traces.
+
+Unexpected backend failures are also represented by
+safe user-facing messages.
+
+Technical diagnostic information is intended for
+development and backend logging, not for the normal
+user interface.
+
+The application must not expose internal implementation
+details when reporting unexpected failures.
+
 ---
 
 # 17. Error Handling Principles
@@ -1220,6 +1459,35 @@ Add an eligible teacher or modify the activity requirements.
 
 [ Edit English 1A ]
 ```
+## Recovery Principles
+
+The following principles apply to application error
+handling and operation recovery:
+
+- Functional validation messages should remain
+  understandable and actionable.
+- Unexpected technical errors should use safe,
+  generic messages.
+- Loading, empty and error states should be clearly
+  distinguishable.
+- Missing entities should not be confused with
+  communication failures.
+- Uncertain mutation outcomes should be verified
+  before repeating the operation.
+- Recovery actions should not automatically execute
+  additional planning mutations.
+- Actions that conflict with an active operation
+  should remain disabled.
+- Infeasible schedules should remain available
+  for inspection.
+
+Frontend validation improves usability but does not
+replace backend validation.
+
+The technical implementation of these principles
+is described in:
+
+[Validation and Error Handling](../architecture/validation-and-error-handling.md)
 
 ---
 
