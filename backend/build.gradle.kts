@@ -63,3 +63,45 @@ kotlin {
 tasks.withType<Test> {
     useJUnitPlatform()
 }
+
+/*
+ * Experimental evaluation.
+ *
+ * Intentionally excluded from the
+ * standard automated regression test suite.
+ */
+tasks.register<JavaExec>("finalGeneticExperiment") {
+
+    group = "verification"
+
+    description =
+        "Runs the Genetic Planner final experimental evaluation."
+
+    dependsOn(tasks.named("testClasses"))
+
+    classpath = sourceSets["test"].runtimeClasspath
+
+    mainClass.set(
+        "com.geneticplanner.experiment.FinalGeneticEngineExperiment"
+    )
+
+    javaLauncher.set(
+        javaToolchains.launcherFor {
+            languageVersion.set(
+                JavaLanguageVersion.of(25)
+            )
+        }
+    )
+
+    workingDir = rootProject.projectDir
+
+    args(
+        providers.gradleProperty("experimentMode")
+            .orElse("pilot").get(),
+
+        providers.gradleProperty("experimentSeeds")
+            .orElse("5").get(),
+
+        "docs/experiments"
+    )
+}
